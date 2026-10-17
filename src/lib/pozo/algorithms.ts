@@ -21,6 +21,7 @@ const REST_STREAK_PENALTY_CROWDED = 15
 // right after "Siguiente ronda".
 const SEARCH_NODE_BUDGET = 4000
 const ROUND_NODE_BUDGET = 25_000
+const CANONICAL_SHORTLIST = 8
 
 type Budget = { nodes: number }
 
@@ -426,23 +427,35 @@ function planCanonicalRound(
   algorithm: PairingAlgorithm,
 ): Combination[] {
   const budget: Budget = { nodes: 0 }
-  const rounds = circleRounds(players.map((p) => p.id))
-  let best: Combination[] = []
-  let bestKey: [number, number] = [Infinity, Infinity]
-  for (const round of shuffle(rounds)) {
+  // Rank the candidate rounds on what's cheap to know (partners already
+  // used, the partner strength gaps the algorithm cares about) and only
+  // group the most promising into matches: with 8 courts there are up to
+  // 31 candidates and grouping each one was most of a round's cost.
+  const candidates = shuffle(circleRounds(players.map((p) => p.id))).map((round) => {
     const pairs: Pair[] = round.map(([a, b]) => ({ playerA: a, playerB: b }))
-    const used = pairs.reduce((sum, p) => sum + (history.partnerCount.get(pairKey(p)) ?? 0), 0)
-    if (used > bestKey[0]) continue
-    const { combos, score: groupingScore } = groupPairsIntoMatches(pairs, history, algorithm, budget)
-    let score = groupingScore
+    let used = 0
+    let partnerScore = 0
     for (const p of pairs) {
+      used += history.partnerCount.get(pairKey(p)) ?? 0
       const gap = Math.abs(strengthOf(p.playerA, history) - strengthOf(p.playerB, history))
-      if (algorithm === "snake") score -= gap * 2
-      else if (algorithm === "balanced") score += gap * 0.5
+      if (algorithm === "snake") partnerScore -= gap * 2
+      else if (algorithm === "balanced") partnerScore += gap * 0.5
     }
-    if (used < bestKey[0] || score < bestKey[1]) {
+    return { pairs, used, partnerScore }
+  })
+  const leastUsed = Math.min(...candidates.map((c) => c.used))
+  const shortlist = candidates
+    .filter((c) => c.used === leastUsed)
+    .sort((a, b) => a.partnerScore - b.partnerScore)
+    .slice(0, CANONICAL_SHORTLIST)
+
+  let best: Combination[] = []
+  let bestScore = Infinity
+  for (const { pairs, partnerScore } of shortlist) {
+    const { combos, score } = groupPairsIntoMatches(pairs, history, algorithm, budget)
+    if (score + partnerScore < bestScore) {
       best = combos
-      bestKey = [used, score]
+      bestScore = score + partnerScore
     }
   }
   return best

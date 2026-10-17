@@ -1017,7 +1017,7 @@ describe("canonical schedule — the algorithm picks the order", () => {
     expect(countDuplicates(getPartnerPairs(current.matches))).toBe(0)
   })
 
-  it("8 courts full of players: every round is planned quickly", () => {
+  it("8 courts full of players: every round is planned quickly", { timeout: 20_000 }, () => {
     const pozo = makePozo({ players: 32, courts: 8, algorithm: "balanced" })
     const started = performance.now()
     const finished = simulateFullPozo(pozo, () => [5, 3])

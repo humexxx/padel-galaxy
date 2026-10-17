@@ -17,6 +17,8 @@ type Props = {
   playerById: Map<string, Player>
   onSubmit: (matchId: string, gamesA: number, gamesB: number) => void
   readOnly?: boolean
+  /** Replaces "Cancha N", e.g. "Final" in a final round. */
+  title?: string
 }
 
 type SaveState = "idle" | "saving" | "saved"
@@ -40,7 +42,7 @@ export const MatchCard = React.memo(MatchCardImpl)
  * the 1 Hz timer tick — so cards only re-render when their own match
  * actually changes (Firestore push, local edit) or the readOnly flag flips.
  */
-function MatchCardImpl({ match, playerById, onSubmit, readOnly }: Props) {
+function MatchCardImpl({ match, playerById, onSubmit, readOnly, title }: Props) {
   const [gamesA, setGamesA] = React.useState(match.gamesA?.toString() ?? "")
   const [gamesB, setGamesB] = React.useState(match.gamesB?.toString() ?? "")
   const [saveState, setSaveState] = React.useState<SaveState>("idle")
@@ -134,7 +136,7 @@ function MatchCardImpl({ match, playerById, onSubmit, readOnly }: Props) {
     <Card className="overflow-hidden">
       <CardHeader>
         <CardTitle className="text-sm font-medium text-muted-foreground">
-          Cancha {match.court}
+          {title ?? `Cancha ${match.court}`}
         </CardTitle>
         {/* CardAction is always rendered so the header keeps a stable
             grid layout — the badge inside fades in/out without affecting

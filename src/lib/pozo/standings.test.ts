@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest"
 
-import { computePozoStandings, computeStandings, headToHeadScore, sortStandings } from "./standings"
+import {
+  computePozoStandings,
+  computeStandings,
+  finalRoundOrder,
+  headToHeadScore,
+  rankStandings,
+  sortStandings,
+} from "./standings"
 import type { Match, Player, Pozo } from "./types"
 
 const players: Player[] = [
@@ -486,5 +493,59 @@ describe("computePozoStandings", () => {
     ])
     const sorted = sortStandings(rows, "points", matches)
     expect(sorted[0].player.id).toBe("A")
+  })
+})
+
+describe("finalRoundOrder / rankStandings", () => {
+  const config: Pozo["config"] = {
+    format: "parejas",
+    courts: 1,
+    matchesPerPlayer: 1,
+    totalDurationMin: 60,
+    warmupMin: 0,
+    algorithm: "balanced",
+    allowRepeatPairs: false,
+    finalRound: true,
+  }
+  const teams = [
+    { playerA: "A", playerB: "B" },
+    { playerA: "C", playerB: "D" },
+  ]
+  // A/B piled up games in round 0; C/D win the final in round 1.
+  const roundRobin = { ...match(["A", "B"], ["C", "D"], 6, 0), round: 0 }
+  const final = (ga: number | null, gb: number | null) => ({
+    ...match(["A", "B"], ["C", "D"], 0, 0),
+    round: 1,
+    gamesA: ga,
+    gamesB: gb,
+  })
+  const pozoWith = (finalMatch: Match) => ({
+    players,
+    teams,
+    config,
+    totalRounds: 2,
+    matches: [roundRobin, finalMatch],
+  })
+
+  it("the final's winner is first, whatever the totals say", () => {
+    const pozo = pozoWith(final(4, 6))
+    expect(finalRoundOrder(pozo)).toEqual(["C", "A"])
+    const ranked = rankStandings(computePozoStandings(pozo), "games", pozo.matches, finalRoundOrder(pozo))
+    expect(ranked.map((r) => r.player.id)).toEqual(["C", "A"])
+    expect(sortStandings(computePozoStandings(pozo), "games", pozo.matches)[0].player.id).toBe("A")
+  })
+
+  it("a tied final keeps the higher seed", () => {
+    expect(finalRoundOrder(pozoWith(final(5, 5)))).toEqual(["A", "C"])
+  })
+
+  it("decides nothing until every final match has a score", () => {
+    expect(finalRoundOrder(pozoWith(final(null, null)))).toEqual([])
+  })
+
+  it("an americano's final round decides nothing on its own", () => {
+    expect(
+      finalRoundOrder({ ...pozoWith(final(0, 6)), teams: undefined, config: { ...config, format: "americano" } }),
+    ).toEqual([])
   })
 })

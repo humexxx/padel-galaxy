@@ -140,6 +140,8 @@ export function PozoForm() {
   )
   const [algorithm, setAlgorithm] = React.useState<PairingAlgorithm>(DEFAULT_CONFIG.algorithm)
   const [allowRepeatPairs, setAllowRepeatPairs] = React.useState<boolean>(DEFAULT_CONFIG.allowRepeatPairs)
+  // On by default for pairs (a real final), off for americano.
+  const [finalRound, setFinalRound] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
 
   // In a pozo by pairs, slots 2k and 2k+1 are pair k. A pair counts once
@@ -196,9 +198,9 @@ export function PozoForm() {
     ? defaultMatchesPerTeam(effectivePlayerCount / 2, courts)
     : defaultMatchesPerPlayer(effectivePlayerCount, courts)
   const matchesPerPlayer = matchesOverride ?? defaultMatches
-  const totalRounds = computeTotalRounds(filledSlots.length, courts, matchesPerPlayer)
+  const totalRounds = computeTotalRounds(filledSlots.length, courts, matchesPerPlayer, finalRound)
   const matchDurationMin = computeMatchDurationMin(
-    { ...DEFAULT_CONFIG, format, totalDurationMin, warmupMin, warmupIncludedInTotal: warmupIncluded, courts, matchesPerPlayer, algorithm, allowRepeatPairs },
+    { ...DEFAULT_CONFIG, format, totalDurationMin, warmupMin, warmupIncludedInTotal: warmupIncluded, courts, matchesPerPlayer, algorithm, allowRepeatPairs, finalRound },
     totalRounds,
   )
 
@@ -272,6 +274,7 @@ export function PozoForm() {
     setFormat(next)
     // The default match count means something else per format.
     setMatchesOverride(null)
+    setFinalRound(next === "parejas")
     if (next === "parejas") {
       if (algorithm === "snake") setAlgorithm("balanced")
       // Pairs need an even number of slots.
@@ -393,6 +396,7 @@ export function PozoForm() {
           warmupIncludedInTotal: warmupIncluded,
           algorithm,
           allowRepeatPairs,
+          finalRound,
         },
       })
       await savePozo(pozo)
@@ -719,7 +723,8 @@ export function PozoForm() {
                     {matchDurationMin.toFixed(1)} min
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {totalRounds} {totalRounds === 1 ? "ronda" : "rondas"} ·{" "}
+                    {totalRounds} {totalRounds === 1 ? "ronda" : "rondas"}
+                    {finalRound ? " (con la final)" : ""} ·{" "}
                     {totalRounds * courts}{" "}
                     {totalRounds * courts === 1 ? "partido" : "partidos"} totales
                   </p>
@@ -770,6 +775,18 @@ export function PozoForm() {
             <p className="text-xs text-muted-foreground">
               {algorithmOptions.find((o) => o.value === algorithm)?.description}
             </p>
+          </div>
+          <Separator />
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-0.5">
+              <Label htmlFor="final-round">Ronda final</Label>
+              <p className="text-xs text-muted-foreground">
+                {byPairs
+                  ? "Una ronda más al terminar: 1° contra 2° por el título, 3° contra 4° por el tercer puesto. La final define los primeros puestos."
+                  : "Una ronda más al terminar con los mejores juntos: los 4 primeros de la tabla en la cancha 1 (1° y 4° contra 2° y 3°), los 4 siguientes en la cancha 2. Los games suman como siempre."}
+              </p>
+            </div>
+            <Switch id="final-round" checked={finalRound} onCheckedChange={setFinalRound} />
           </div>
           {!byPairs && (
             <>

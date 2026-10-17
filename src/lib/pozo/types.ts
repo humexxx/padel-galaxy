@@ -44,6 +44,12 @@ export type PozoConfig = {
   warmupIncludedInTotal?: boolean
   algorithm: PairingAlgorithm
   allowRepeatPairs: boolean
+  /**
+   * One extra round at the end, seeded from the table: 1° vs 2° for the
+   * title, 3° vs 4° and so on (by pairs), or the top four together, the
+   * next four together… (americano). Absent on older pozos: no final.
+   */
+  finalRound?: boolean
 }
 
 export type Pozo = {

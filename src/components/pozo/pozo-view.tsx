@@ -59,8 +59,13 @@ import {
   recordMatchResult,
   startPozo,
 } from "@/lib/pozo/factory"
-import { pozoSizeLabel, teamsOf } from "@/lib/pozo/format"
-import { computePozoStandings, sortStandings, type StandingsSort } from "@/lib/pozo/standings"
+import { finalCourtLabel, finalRoundIndex, pozoSizeLabel, teamsOf } from "@/lib/pozo/format"
+import {
+  computePozoStandings,
+  finalRoundOrder,
+  rankStandings,
+  type StandingsSort,
+} from "@/lib/pozo/standings"
 import type { Match, Pozo } from "@/lib/pozo/types"
 import { syncGroupParticipants } from "@/lib/groups"
 import { normalizeName } from "@/lib/players"
@@ -85,6 +90,8 @@ export function PozoView({ pozo, onUpdate }: Props) {
   )
   const roundComplete = isRoundComplete(pozo)
   const standings = React.useMemo(() => computePozoStandings(pozo), [pozo])
+  const decided = React.useMemo(() => finalRoundOrder(pozo), [pozo])
+  const finalIndex = finalRoundIndex(pozo)
   const isLastRound = pozo.currentRound + 1 >= pozo.totalRounds
 
   // Independent UI state: which round is currently DISPLAYED. Defaults to the
@@ -207,7 +214,9 @@ export function PozoView({ pozo, onUpdate }: Props) {
           warmupActive
             ? "Calentamiento"
             : roundEndsAt !== null
-              ? `Partido · Ronda ${pozo.currentRound + 1} de ${pozo.totalRounds}`
+              ? pozo.currentRound === finalIndex
+                ? "Ronda final"
+                : `Partido · Ronda ${pozo.currentRound + 1} de ${pozo.totalRounds}`
               : "Pozo en juego"
         }
         endsAt={warmupActive ? warmupEndsAt : (roundEndsAt ?? endsAt)}
@@ -274,7 +283,9 @@ export function PozoView({ pozo, onUpdate }: Props) {
             </Button>
             <div className="text-center">
               <p className="text-sm font-medium">
-                Ronda {safeViewed + 1} de {pozo.totalRounds}
+                {safeViewed === finalIndex
+                  ? "Ronda final"
+                  : `Ronda ${safeViewed + 1} de ${pozo.totalRounds}`}
               </p>
               {!isViewingCurrent && (
                 <button
@@ -316,6 +327,7 @@ export function PozoView({ pozo, onUpdate }: Props) {
                   playerById={playerById}
                   onSubmit={recordResult}
                   readOnly={pozo.status !== "playing" || !canEdit}
+                  title={safeViewed === finalIndex ? finalCourtLabel(pozo, m.court) : undefined}
                 />
               ))}
             </div>
@@ -341,7 +353,7 @@ export function PozoView({ pozo, onUpdate }: Props) {
                   disabled={!roundComplete || pozo.status === "warmup"}
                   onClick={handleNextRound}
                 >
-                  Siguiente ronda
+                  {pozo.currentRound + 1 === finalIndex ? "Ir a la final" : "Siguiente ronda"}
                   <ArrowRightIcon className="size-4" />
                 </Button>
               ) : (
@@ -359,7 +371,7 @@ export function PozoView({ pozo, onUpdate }: Props) {
         </TabsContent>
 
         <TabsContent value="standings" className="space-y-4">
-          <StandingsTable standings={standings} matches={pozo.matches} />
+          <StandingsTable standings={standings} matches={pozo.matches} decided={decided} />
         </TabsContent>
       </Tabs>
           </motion.div>
@@ -462,7 +474,10 @@ function PozoDraftView({
           <div className="grid grid-cols-2 gap-3 text-left sm:grid-cols-4">
             <Stat label="Calentamiento" value={`${pozo.config.warmupMin} min`} />
             <Stat label="Duración" value={`${pozo.config.totalDurationMin} min`} />
-            <Stat label="Rondas" value={pozo.totalRounds} />
+            <Stat
+              label="Rondas"
+              value={finalRoundIndex(pozo) === null ? pozo.totalRounds : `${pozo.totalRounds - 1} + final`}
+            />
             <Stat label="Partidos" value={pozo.totalRounds * pozo.config.courts} />
           </div>
           <TeamsList pozo={pozo} />
@@ -499,11 +514,13 @@ function FinishedView({
   // recompute `standings` from scratch every render (FinishedView re-renders
   // on the `setSort` flip and on every confetti effect tick).
   const standings = React.useMemo(() => computePozoStandings(pozo), [pozo])
+  const decided = React.useMemo(() => finalRoundOrder(pozo), [pozo])
+  const finalIndex = finalRoundIndex(pozo)
   // Sort is lifted here so the podium follows the user's choice in the table.
   const [sort, setSort] = React.useState<StandingsSort>("games")
   const podiumStandings = React.useMemo(
-    () => sortStandings(standings, sort, pozo.matches),
-    [standings, sort, pozo.matches],
+    () => rankStandings(standings, sort, pozo.matches, decided),
+    [standings, sort, pozo.matches, decided],
   )
   const playerById = React.useMemo(
     () => new Map(pozo.players.map((p) => [p.id, p])),
@@ -588,6 +605,7 @@ function FinishedView({
             matches={pozo.matches}
             sort={sort}
             onSortChange={setSort}
+            decided={decided}
           />
         </TabsContent>
         <TabsContent value="matches" className="space-y-4">
@@ -597,7 +615,7 @@ function FinishedView({
             return (
               <div key={roundIndex} className="space-y-2">
                 <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-                  Ronda {roundIndex + 1}
+                  {roundIndex === finalIndex ? "Ronda final" : `Ronda ${roundIndex + 1}`}
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {matches.map((m) => (
@@ -607,6 +625,7 @@ function FinishedView({
                       playerById={playerById}
                       onSubmit={() => undefined}
                       readOnly
+                      title={roundIndex === finalIndex ? finalCourtLabel(pozo, m.court) : undefined}
                     />
                   ))}
                 </div>

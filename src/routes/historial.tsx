@@ -35,7 +35,7 @@ import { useGroups } from "@/hooks/use-groups"
 import { usePozos } from "@/hooks/use-pozos"
 import { normalizeName } from "@/lib/players"
 import { standingName } from "@/lib/pozo/format"
-import { computePozoStandings, sortStandings } from "@/lib/pozo/standings"
+import { computePozoStandings, finalRoundOrder, rankStandings } from "@/lib/pozo/standings"
 import { formatRelative } from "@/lib/time"
 import type { Pozo } from "@/lib/pozo/types"
 
@@ -329,7 +329,12 @@ function HistorialTable({
  */
 function getWinner(pozo: Pozo): string | null {
   if (pozo.players.length === 0) return null
-  const sorted = sortStandings(computePozoStandings(pozo), "games", pozo.matches)
+  const sorted = rankStandings(
+    computePozoStandings(pozo),
+    "games",
+    pozo.matches,
+    finalRoundOrder(pozo),
+  )
   return sorted[0] ? standingName(sorted[0]) : null
 }
 

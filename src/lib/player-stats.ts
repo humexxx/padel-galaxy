@@ -7,7 +7,12 @@ import {
 } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
-import { computePozoStandings, sortStandings, type StandingsSort } from "@/lib/pozo/standings"
+import {
+  computePozoStandings,
+  finalRoundOrder,
+  rankStandings,
+  type StandingsSort,
+} from "@/lib/pozo/standings"
 import type { PlayerStanding, Pozo } from "@/lib/pozo/types"
 
 /** A single data point in a player's history — one finished pozo. */
@@ -136,7 +141,7 @@ export function computeStat(
   const standings = computePozoStandings(pozo)
   const me = standings.find(isMine)
   if (!me) return null
-  const sorted = sortStandings(standings, sort, pozo.matches)
+  const sorted = rankStandings(standings, sort, pozo.matches, finalRoundOrder(pozo))
   const idx = sorted.findIndex(isMine)
   return {
     pozoId: pozo.id,

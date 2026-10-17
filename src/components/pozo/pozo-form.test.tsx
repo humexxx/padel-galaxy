@@ -348,8 +348,9 @@ describe("<PozoForm /> por parejas", () => {
     expect(pozo.teams![0]).toEqual({ playerA: "id-ana", playerB: "id-bruno" })
     const teamIds = pozo.teams!.flatMap((t) => [t.playerA, t.playerB])
     expect(teamIds.sort()).toEqual(pozo.players.map((p) => p.id).sort())
-    // First round: every match is two of the fixed pairs.
-    expect(pozo.totalRounds).toBe(3)
+    // Pairs come with a final by default: 3 rounds + the final.
+    expect(pozo.config.finalRound).toBe(true)
+    expect(pozo.totalRounds).toBe(4)
   })
 
   it("blocks a pair with only one player", async () => {
@@ -365,6 +366,17 @@ describe("<PozoForm /> por parejas", () => {
 
     expect(screen.getByText(/A la pareja 4 le falta un jugador/i)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Crear pozo/i })).toBeDisabled()
+  })
+
+  it("turns the final round on for pairs and off for americano", async () => {
+    const user = userEvent.setup()
+    renderForm()
+    const finalSwitch = () => screen.getByRole("switch", { name: /Ronda final/i })
+    expect(finalSwitch()).not.toBeChecked()
+    await user.click(screen.getByRole("radio", { name: /Por parejas/i }))
+    expect(finalSwitch()).toBeChecked()
+    await user.click(screen.getByRole("radio", { name: /Americano/i }))
+    expect(finalSwitch()).not.toBeChecked()
   })
 
   it("doesn't offer snake, which needs rotating partners", async () => {

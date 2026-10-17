@@ -52,6 +52,7 @@ export function createPozo(input: {
     players.length,
     input.config.courts,
     input.config.matchesPerPlayer,
+    input.config.finalRound,
   )
   // Dedup + drop empties so the array-contains query doesn't get fooled by
   // duplicate entries when the same user is linked to multiple player IDs.

@@ -20,7 +20,7 @@ import {
 import { cn } from "@/lib/utils"
 import {
   STANDINGS_SORT_LABELS,
-  sortStandings,
+  rankStandings,
   type StandingsSort,
 } from "@/lib/pozo/standings"
 import type { Match, Player, PlayerStanding } from "@/lib/pozo/types"
@@ -34,6 +34,8 @@ type Props = {
   sort?: StandingsSort
   /** Called when the user changes the sort. Always fires (controlled or not). */
   onSortChange?: (sort: StandingsSort) => void
+  /** Row ids a final already placed, best first (see `finalRoundOrder`). */
+  decided?: string[]
 }
 
 const SORT_ORDER: StandingsSort[] = ["games", "matchesWon", "points"]
@@ -57,6 +59,7 @@ export function StandingsTable({
   defaultSort = "games",
   sort: controlledSort,
   onSortChange,
+  decided,
 }: Props) {
   const [internalSort, setInternalSort] = React.useState<StandingsSort>(defaultSort)
   const sort = controlledSort ?? internalSort
@@ -66,8 +69,8 @@ export function StandingsTable({
   }
 
   const sorted = React.useMemo(
-    () => sortStandings(standings, sort, matches),
-    [standings, sort, matches],
+    () => rankStandings(standings, sort, matches, decided),
+    [standings, sort, matches, decided],
   )
 
   // Pass current URL as state.from so the player-detail back arrow returns here.
@@ -88,6 +91,7 @@ export function StandingsTable({
           <CardTitle className="text-base">Tabla de posiciones</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
             {SORT_DESCRIPTIONS[sort]}
+            {decided && decided.length > 0 && " Los primeros puestos los definió la final."}
           </p>
         </div>
         <TooltipProvider delay={300}>

@@ -8,6 +8,7 @@ import {
   generateRound,
 } from "./algorithms"
 import { advanceRound, createPozo, recordMatchResult, startPozo } from "./factory"
+import { computeStandings, sortStandings } from "./standings"
 import type { Match, PairingAlgorithm, Player, Pozo } from "./types"
 
 const playerNames = (n: number) =>
@@ -1151,5 +1152,78 @@ describe("pozo por parejas", () => {
     for (const m of pozo.matches.filter((x) => x.round === 1)) {
       expect(winners.has(teamKey(m.teamA))).toBe(winners.has(teamKey(m.teamB)))
     }
+  })
+})
+
+describe("ronda final", () => {
+  function play(pozo: Pozo, untilRound: number, score: (m: Match) => [number, number]): Pozo {
+    let current = startPozo(pozo)
+    while (current.currentRound < untilRound) {
+      for (const m of current.matches.filter((x) => x.round === current.currentRound)) {
+        current = recordMatchResult(current, m.id, ...score(m))
+      }
+      current = advanceRound(current)
+    }
+    return current
+  }
+  const index = (id: string) => Number(id.slice(1))
+
+  it("adds one round to the plan", () => {
+    expect(computeTotalRounds(8, 2, 3)).toBe(3)
+    expect(computeTotalRounds(8, 2, 3, true)).toBe(4)
+  })
+
+  it("by pairs: 1° vs 2° on court 1 and 3° vs 4° on court 2, after a clean round-robin", () => {
+    seedRandom(5)
+    const players = playerInputs(8)
+    const pozo = createPozo({
+      name: "Final",
+      ownerId: "o",
+      players,
+      teams: [0, 1, 2, 3].map((i) => ({ playerA: players[2 * i].id, playerB: players[2 * i + 1].id })),
+      config: {
+        format: "parejas",
+        courts: 2,
+        matchesPerPlayer: 3,
+        totalDurationMin: 90,
+        warmupMin: 5,
+        algorithm: "random",
+        allowRepeatPairs: false,
+        finalRound: true,
+      },
+    })
+    expect(pozo.totalRounds).toBe(4)
+    // The pair with the lower index always wins, by a margin that grows
+    // with the gap, so the table ends 1 > 2 > 3 > 4 (p1, p3, p5, p7).
+    const atFinal = play(pozo, 3, (m) => {
+      const gap = index(m.teamB.playerA) - index(m.teamA.playerA)
+      return gap > 0 ? [6, 6 - gap / 2] : [6 + gap / 2, 6]
+    })
+    const roundRobin = atFinal.matches.filter((m) => m.round < 3)
+    const meetings = roundRobin.map((m) => [m.teamA.playerA, m.teamB.playerA].sort().join("~"))
+    expect(new Set(meetings).size).toBe(6)
+
+    const finals = atFinal.matches.filter((m) => m.round === 3).sort((a, b) => a.court - b.court)
+    expect(finals.map((m) => [m.teamA.playerA, m.teamB.playerA])).toEqual([
+      ["p1", "p3"],
+      ["p5", "p7"],
+    ])
+  })
+
+  it("americano: the top four share court 1 as 1°+4° against 2°+3°", () => {
+    seedRandom(9)
+    const pozo = makePozo({ players: 8, courts: 2, matchesPerPlayer: 3 })
+    const withFinal = { ...pozo, config: { ...pozo.config, finalRound: true }, totalRounds: 4 }
+    // Points scale with the lowest index on the team, so p1 leads, then p2…
+    const atFinal = play(withFinal, 3, (m) => {
+      const a = Math.min(index(m.teamA.playerA), index(m.teamA.playerB))
+      const b = Math.min(index(m.teamB.playerA), index(m.teamB.playerB))
+      return [9 - a, 9 - b]
+    })
+    const ranked = sortStandings(computeStandings(atFinal.players, atFinal.matches.filter((m) => m.round < 3)), "games")
+      .map((s) => s.player.id)
+    const court1 = atFinal.matches.find((m) => m.round === 3 && m.court === 1)!
+    expect([court1.teamA.playerA, court1.teamA.playerB]).toEqual([ranked[0], ranked[3]])
+    expect([court1.teamB.playerA, court1.teamB.playerB]).toEqual([ranked[1], ranked[2]])
   })
 })

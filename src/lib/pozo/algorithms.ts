@@ -1,4 +1,5 @@
-import { teamsOf } from "./format"
+import { finalRoundIndex, teamsOf } from "./format"
+import { computePozoStandings, sortStandings } from "./standings"
 import type { Match, Pair, PairingAlgorithm, Player, Pozo } from "./types"
 
 const PARTNER_REPEAT_PENALTY = 1000
@@ -606,12 +607,45 @@ function planTeamsRound(
   return best
 }
 
-export function computeTotalRounds(playerCount: number, courts: number, matchesPerPlayer: number): number {
+export function computeTotalRounds(
+  playerCount: number,
+  courts: number,
+  matchesPerPlayer: number,
+  finalRound = false,
+): number {
   if (playerCount < 4 || courts < 1) return 0
   const playersPerRound = Math.min(playerCount, courts * 4)
   if (playersPerRound === 0) return 0
   const totalPlayerSlots = matchesPerPlayer * playerCount
-  return Math.ceil(totalPlayerSlots / playersPerRound)
+  const rounds = Math.ceil(totalPlayerSlots / playersPerRound)
+  return finalRound ? rounds + 1 : rounds
+}
+
+/**
+ * The final round, seeded from the table as it stands (same "games" order
+ * the table opens with). By pairs: 1° vs 2° on court 1, 3° vs 4° on court
+ * 2… By players: the top four on court 1 as 1°+4° against 2°+3°, the next
+ * four on court 2… Whoever doesn't fit on the courts rests.
+ */
+function planFinalRound(pozo: Pozo): Combination[] {
+  const ranked = sortStandings(computePozoStandings(pozo), "games", pozo.matches)
+  const { courts } = pozo.config
+  const teams = teamsOf(pozo)
+  const combos: Combination[] = []
+  if (teams) {
+    const byId = new Map(teams.map((t) => [t.playerA, t]))
+    const seeds = ranked.flatMap((s) => byId.get(s.player.id) ?? [])
+    for (let c = 0; c < courts && 2 * c + 1 < seeds.length; c++) {
+      combos.push({ teamA: seeds[2 * c], teamB: seeds[2 * c + 1] })
+    }
+    return combos
+  }
+  const ids = ranked.map((s) => s.player.id)
+  for (let c = 0; c < courts && 4 * c + 3 < ids.length; c++) {
+    const [a, b, d, e] = ids.slice(4 * c, 4 * c + 4)
+    combos.push({ teamA: { playerA: a, playerB: e }, teamB: { playerA: b, playerB: d } })
+  }
+  return combos
 }
 
 export function defaultMatchesPerPlayer(playerCount: number, courts: number): number {
@@ -636,7 +670,9 @@ export function generateRound(pozo: Pozo, roundIndex: number): Match[] {
   const teams = teamsOf(pozo)
 
   let combos: Combination[]
-  if (teams) {
+  if (roundIndex === finalRoundIndex(pozo)) {
+    combos = planFinalRound(pozo)
+  } else if (teams) {
     combos = planTeamsRound(
       teams,
       courts,
@@ -644,7 +680,7 @@ export function generateRound(pozo: Pozo, roundIndex: number): Match[] {
       pozo.players,
       pozo.matches,
       history,
-      pozo.totalRounds - roundIndex,
+      (finalRoundIndex(pozo) ?? pozo.totalRounds) - roundIndex,
       algorithm,
     )
   } else if (!allowRepeatPairs && pozo.players.length === courts * 4) {

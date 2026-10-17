@@ -104,6 +104,23 @@ describe("computeStat", () => {
     expect(computeStat(byPairs, "F", "matchesWon")!.finalPosition).toBe(3)
   })
 
+  it("in a pozo by pairs with a final, the final decides the position", () => {
+    const byPairs = pozo({
+      config: { ...pozo({}).config, format: "parejas", finalRound: true },
+      teams: [
+        { playerA: "A", playerB: "B" },
+        { playerA: "C", playerB: "D" },
+      ],
+      totalRounds: 2,
+      matches: [
+        { ...match(["A", "B"], ["C", "D"], 6, 0), round: 0 },
+        { ...match(["A", "B"], ["C", "D"], 3, 6), round: 1 },
+      ],
+    })
+    expect(computeStat(byPairs, "D", "games")!.finalPosition).toBe(1)
+    expect(computeStat(byPairs, "A", "games")!.finalPosition).toBe(2)
+  })
+
   it("dates a pozo by when it finished, falling back to creation", () => {
     expect(computeStat(pozo({ finishedAt: 5_000 }), "A", "games")!.date).toBe(5_000)
     expect(

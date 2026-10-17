@@ -1,4 +1,4 @@
-import { teamsOf } from "./format"
+import { finalRoundIndex, teamsOf } from "./format"
 import type { Match, Player, PlayerStanding, Pozo } from "./types"
 
 const WIN_POINTS = 3
@@ -95,6 +95,46 @@ export function computePozoStandings(
     const partner = playerById.get(t.playerB)
     return row && partner ? [{ ...row, partner }] : []
   })
+}
+
+/**
+ * Who the final round decided, best first, as standing-row ids. Only a pozo
+ * by pairs has a real final — 1° vs 2° for the title, 3° vs 4° for third —
+ * and only once every final match has a score; a tie keeps the seeding
+ * (the higher seed is always `teamA`). Empty otherwise, and the table's
+ * own sort stands.
+ */
+export function finalRoundOrder(
+  pozo: Pick<Pozo, "config" | "teams" | "matches" | "totalRounds">,
+): string[] {
+  const round = finalRoundIndex(pozo)
+  if (round === null || !teamsOf(pozo)) return []
+  const finals = pozo.matches
+    .filter((m) => m.round === round)
+    .sort((a, b) => a.court - b.court)
+  if (finals.length === 0 || finals.some((m) => m.gamesA === null || m.gamesB === null)) {
+    return []
+  }
+  return finals.flatMap((m) =>
+    m.gamesB! > m.gamesA!
+      ? [m.teamB.playerA, m.teamA.playerA]
+      : [m.teamA.playerA, m.teamB.playerA],
+  )
+}
+
+/** The table's sort, with whatever a final decided placed on top. */
+export function rankStandings(
+  standings: PlayerStanding[],
+  sort: StandingsSort,
+  matches: Match[],
+  decided: string[] = [],
+): PlayerStanding[] {
+  const sorted = sortStandings(standings, sort, matches)
+  if (decided.length === 0) return sorted
+  const byId = new Map(sorted.map((s) => [s.player.id, s]))
+  const top = decided.flatMap((id) => byId.get(id) ?? [])
+  const placed = new Set(decided)
+  return [...top, ...sorted.filter((s) => !placed.has(s.player.id))]
 }
 
 /**

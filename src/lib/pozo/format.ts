@@ -27,6 +27,19 @@ export function pozoSizeLabel(pozo: Pick<Pozo, "config" | "teams" | "players">):
   return `${pozo.players.length} jugadores`
 }
 
+/** Index of the final round, or null when the pozo doesn't have one. */
+export function finalRoundIndex(pozo: Pick<Pozo, "config" | "totalRounds">): number | null {
+  return pozo.config.finalRound && pozo.totalRounds > 1 ? pozo.totalRounds - 1 : null
+}
+
+/** What each court of the final round is playing for. */
+export function finalCourtLabel(pozo: Pick<Pozo, "config" | "teams">, court: number): string {
+  if (court === 1) return "Final"
+  return teamsOf(pozo)
+    ? `Por el ${2 * court - 1}° puesto`
+    : `Del ${4 * court - 3}° al ${4 * court}°`
+}
+
 /** "Ana" for an americano row, "Ana / Beto" for a pair's row. */
 export function standingName(s: Pick<PlayerStanding, "player" | "partner">): string {
   return s.partner ? `${s.player.name} / ${s.partner.name}` : s.player.name

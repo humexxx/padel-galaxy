@@ -13,6 +13,8 @@ type Position = {
   order: number
   label: string
   size: string
+  /** Taller bars for a pozo by pairs: two names per step. */
+  pairsSize: string
   bg: string
   icon: typeof CrownIcon
   /** Stagger: 1st rises last for dramatic effect. */
@@ -27,6 +29,7 @@ const POSITIONS: Position[] = [
     order: 0,
     label: "2°",
     size: "h-36 sm:h-44",
+    pairsSize: "h-44 sm:h-52",
     bg: "from-slate-400/40 to-slate-300/10 border-slate-300/40",
     icon: MedalIcon,
     delay: 0.15,
@@ -36,6 +39,7 @@ const POSITIONS: Position[] = [
     order: 1,
     label: "1°",
     size: "h-44 sm:h-56",
+    pairsSize: "h-52 sm:h-64",
     bg: "from-amber-400/50 to-amber-300/10 border-amber-400/50",
     icon: CrownIcon,
     delay: 0.45,
@@ -45,6 +49,7 @@ const POSITIONS: Position[] = [
     order: 2,
     label: "3°",
     size: "h-28 sm:h-36",
+    pairsSize: "h-40 sm:h-44",
     bg: "from-orange-400/40 to-orange-300/10 border-orange-400/40",
     icon: TrophyIcon,
     delay: 0,
@@ -55,10 +60,11 @@ export function Podium({ standings }: Props) {
   const top3 = POSITIONS.map((p) => ({ ...p, player: standings[p.index] })).filter(
     (p) => p.player !== undefined,
   )
+  const byPairs = top3.some((p) => p.player.partner)
 
   return (
     <div className="flex w-full items-end justify-center gap-2 sm:gap-4">
-      {top3.map(({ index, label, size, bg, player, icon: Icon, delay }) => (
+      {top3.map(({ index, label, size, pairsSize, bg, player, icon: Icon, delay }) => (
         <motion.div
           key={index}
             initial={{ y: 60, opacity: 0, scaleY: 0.6 }}
@@ -72,9 +78,10 @@ export function Podium({ standings }: Props) {
             }}
             style={{ transformOrigin: "bottom" }}
             className={cn(
-              "flex flex-1 max-w-[180px] flex-col items-center justify-end overflow-hidden rounded-t-xl border bg-gradient-to-b p-3 text-center",
+              "flex min-w-0 flex-1 max-w-[180px] flex-col items-center justify-end overflow-hidden rounded-t-xl border bg-gradient-to-b text-center",
+              byPairs ? "px-1.5 py-3 sm:p-3" : "p-3",
               bg,
-              size,
+              byPairs ? pairsSize : size,
             )}
           >
             <motion.div
@@ -97,9 +104,16 @@ export function Podium({ standings }: Props) {
                 )}
               />
             </motion.div>
-            <p className="line-clamp-2 text-sm font-semibold leading-tight sm:text-base">
-              {player.player.name}
-            </p>
+            {player.partner ? (
+              <p className="w-full text-xs font-semibold leading-tight sm:text-base">
+                <span className="line-clamp-2 break-words">{player.player.name}</span>
+                <span className="mt-1 line-clamp-2 break-words">{player.partner.name}</span>
+              </p>
+            ) : (
+              <p className="line-clamp-2 text-sm font-semibold leading-tight sm:text-base">
+                {player.player.name}
+              </p>
+            )}
             <p className="mt-1 text-[10px] uppercase tracking-widest text-muted-foreground">
               {label}
             </p>

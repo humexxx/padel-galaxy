@@ -59,7 +59,8 @@ import {
   recordMatchResult,
   startPozo,
 } from "@/lib/pozo/factory"
-import { computeStandings, sortStandings, type StandingsSort } from "@/lib/pozo/standings"
+import { pozoSizeLabel, teamsOf } from "@/lib/pozo/format"
+import { computePozoStandings, sortStandings, type StandingsSort } from "@/lib/pozo/standings"
 import type { Match, Pozo } from "@/lib/pozo/types"
 import { syncGroupParticipants } from "@/lib/groups"
 import { normalizeName } from "@/lib/players"
@@ -83,10 +84,7 @@ export function PozoView({ pozo, onUpdate }: Props) {
     [pozo.players],
   )
   const roundComplete = isRoundComplete(pozo)
-  const standings = React.useMemo(
-    () => computeStandings(pozo.players, pozo.matches),
-    [pozo.players, pozo.matches],
-  )
+  const standings = React.useMemo(() => computePozoStandings(pozo), [pozo])
   const isLastRound = pozo.currentRound + 1 >= pozo.totalRounds
 
   // Independent UI state: which round is currently DISPLAYED. Defaults to the
@@ -397,7 +395,7 @@ function PozoHeader({
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Text variant="muted">
-              {pozo.players.length} jugadores · {pozo.config.courts} canchas ·{" "}
+              {pozoSizeLabel(pozo)} · {pozo.config.courts} canchas ·{" "}
               {pozo.totalRounds} {pozo.totalRounds === 1 ? "ronda" : "rondas"}
             </Text>
             {onChangeGroup && (
@@ -467,6 +465,7 @@ function PozoDraftView({
             <Stat label="Rondas" value={pozo.totalRounds} />
             <Stat label="Partidos" value={pozo.totalRounds * pozo.config.courts} />
           </div>
+          <TeamsList pozo={pozo} />
           <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-center">
             <Button variant="outline" onClick={onBack}>
               Volver
@@ -499,10 +498,7 @@ function FinishedView({
   // Memoized — `sortStandings` re-runs when sort changes and would otherwise
   // recompute `standings` from scratch every render (FinishedView re-renders
   // on the `setSort` flip and on every confetti effect tick).
-  const standings = React.useMemo(
-    () => computeStandings(pozo.players, pozo.matches),
-    [pozo.players, pozo.matches],
-  )
+  const standings = React.useMemo(() => computePozoStandings(pozo), [pozo])
   // Sort is lifted here so the podium follows the user's choice in the table.
   const [sort, setSort] = React.useState<StandingsSort>("games")
   const podiumStandings = React.useMemo(
@@ -573,7 +569,7 @@ function FinishedView({
             <Trophy className="mx-auto size-9 text-primary" />
             <Heading level="h3" as="h2" className="mt-2">Resultados finales</Heading>
             <Text variant="muted">
-              {pozo.players.length} jugadores · {pozo.matches.filter((m) => m.gamesA !== null).length}{" "}
+              {pozoSizeLabel(pozo)} · {pozo.matches.filter((m) => m.gamesA !== null).length}{" "}
               partidos jugados
             </Text>
           </div>
@@ -744,5 +740,32 @@ function GroupBadge({
         </CommandList>
       </Command>
     </ResponsiveCombo>
+  )
+}
+
+/** The fixed pairs of a pozo by pairs, so they can be checked before starting. */
+function TeamsList({ pozo }: { pozo: Pozo }) {
+  const teams = teamsOf(pozo)
+  if (!teams) return null
+  const nameOf = new Map(pozo.players.map((p) => [p.id, p.name]))
+  return (
+    <div className="text-left">
+      <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
+        Parejas
+      </p>
+      <ol className="grid gap-1.5 sm:grid-cols-2">
+        {teams.map((t, i) => (
+          <li
+            key={t.playerA}
+            className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm"
+          >
+            <span className="w-4 shrink-0 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+            <span className="min-w-0 truncate font-medium">
+              {nameOf.get(t.playerA)} / {nameOf.get(t.playerB)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }

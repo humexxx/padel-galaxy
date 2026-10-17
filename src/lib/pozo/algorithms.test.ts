@@ -4,6 +4,7 @@ import {
   buildHistory,
   computeTotalRounds,
   defaultMatchesPerPlayer,
+  defaultMatchesPerTeam,
   generateRound,
 } from "./algorithms"
 import { advanceRound, createPozo, recordMatchResult, startPozo } from "./factory"
@@ -890,4 +891,265 @@ describe("algorithm-driven skill balancing (quantitative)", () => {
     expect(balancedAvg).toBeLessThan(randomAvg)
   })
 
+})
+
+function seedRandom(seed: number) {
+  let s = seed
+  Math.random = () => {
+    s = (s * 9301 + 49297) % 233280
+    return s / 233280
+  }
+}
+
+function restStreaks(pozo: Pozo): number {
+  let worst = 0
+  const streak = new Map<string, number>()
+  for (let r = 0; r < pozo.totalRounds; r++) {
+    const playing = new Set(
+      pozo.matches
+        .filter((m) => m.round === r)
+        .flatMap((m) => [m.teamA.playerA, m.teamA.playerB, m.teamB.playerA, m.teamB.playerB]),
+    )
+    for (const p of pozo.players) {
+      const s = playing.has(p.id) ? 0 : (streak.get(p.id) ?? 0) + 1
+      streak.set(p.id, s)
+      worst = Math.max(worst, s)
+    }
+  }
+  return worst
+}
+
+describe("rest rotation", () => {
+  it.each([
+    { players: 10, courts: 2, matchesPerPlayer: 7 },
+    { players: 12, courts: 2, matchesPerPlayer: 5 },
+    { players: 12, courts: 2, matchesPerPlayer: 8 },
+    { players: 18, courts: 4, matchesPerPlayer: 11 },
+    { players: 20, courts: 4, matchesPerPlayer: 9 },
+  ])(
+    "$players players × $courts courts: nobody sits out two rounds in a row",
+    ({ players, courts, matchesPerPlayer }) => {
+      for (const algorithm of ["balanced", "random", "snake"] as PairingAlgorithm[]) {
+        for (let seed = 1; seed <= 5; seed++) {
+          seedRandom(seed)
+          const finished = simulateFullPozo(
+            makePozo({ players, courts, matchesPerPlayer, algorithm }),
+            () => [Math.floor(Math.random() * 7), Math.floor(Math.random() * 7)],
+          )
+          expect(restStreaks(finished)).toBeLessThanOrEqual(1)
+        }
+      }
+    },
+  )
+})
+
+describe("canonical schedule — the algorithm picks the order", () => {
+  function firstRoundPartners(seed: number, algorithm: PairingAlgorithm): string {
+    seedRandom(seed)
+    const started = startPozo(makePozo({ players: 8, courts: 2, algorithm }))
+    return getPartnerPairs(started.matches).sort().join(",")
+  }
+
+  it("random really is random: the opening partners don't follow sign-up order", () => {
+    const openings = new Set(Array.from({ length: 12 }, (_, i) => firstRoundPartners(i + 1, "random")))
+    expect(openings.size).toBeGreaterThan(1)
+  })
+
+  it("snake pairs strong with weak even when the schedule is fixed", () => {
+    // 12 players, 3 courts: one round with lopsided scores leaves six
+    // different strength levels, then compare the partner gaps of round 2.
+    function partnerGap(algorithm: PairingAlgorithm, seed: number): number {
+      seedRandom(seed)
+      let pozo = startPozo(makePozo({ players: 12, courts: 3, algorithm }))
+      const scores: [number, number][] = [[6, 0], [5, 1], [4, 2]]
+      pozo.matches.forEach((m, i) => {
+        pozo = recordMatchResult(pozo, m.id, ...scores[i])
+      })
+      const history = buildHistory(pozo.matches, pozo.players)
+      pozo = advanceRound(pozo)
+      const strength = (id: string) => (history.wins.get(id) ?? 0) + (history.gamesDiff.get(id) ?? 0) / 6
+      return pozo.matches
+        .filter((m) => m.round === 1)
+        .flatMap((m) => [m.teamA, m.teamB])
+        .reduce((sum, p) => sum + Math.abs(strength(p.playerA) - strength(p.playerB)), 0)
+    }
+    let snake = 0
+    let balanced = 0
+    for (let seed = 1; seed <= 8; seed++) {
+      snake += partnerGap("snake", seed)
+      balanced += partnerGap("balanced", seed)
+    }
+    expect(snake).toBeGreaterThan(balanced)
+  })
+
+  it("a pozo already started on the old fixed order finishes without partner repeats", () => {
+    // The old planner played the circle-method rounds in index order. A
+    // pozo mid-way through when this shipped must keep a clean schedule.
+    const pozo = makePozo({ players: 8, courts: 2 })
+    const ids = pozo.players.map((p) => p.id)
+    const legacyRounds = [
+      [[0, 1], [2, 7], [3, 6], [4, 5]],
+      [[0, 2], [3, 1], [4, 7], [5, 6]],
+      [[0, 3], [4, 2], [5, 1], [6, 7]],
+    ]
+    const matches: Match[] = legacyRounds.flatMap((pairs, round) => [
+      {
+        id: `m${round}a`, round, court: 1,
+        teamA: { playerA: ids[pairs[0][0]], playerB: ids[pairs[0][1]] },
+        teamB: { playerA: ids[pairs[1][0]], playerB: ids[pairs[1][1]] },
+        gamesA: 4, gamesB: 2,
+      },
+      {
+        id: `m${round}b`, round, court: 2,
+        teamA: { playerA: ids[pairs[2][0]], playerB: ids[pairs[2][1]] },
+        teamB: { playerA: ids[pairs[3][0]], playerB: ids[pairs[3][1]] },
+        gamesA: 1, gamesB: 5,
+      },
+    ])
+    let current: Pozo = { ...pozo, status: "playing", matches, currentRound: 2 }
+    while (current.status !== "finished") {
+      for (const m of current.matches.filter((x) => x.round === current.currentRound)) {
+        if (m.gamesA === null) current = recordMatchResult(current, m.id, 3, 2)
+      }
+      current = advanceRound(current)
+    }
+    expect(countDuplicates(getPartnerPairs(current.matches))).toBe(0)
+  })
+
+  it("8 courts full of players: every round is planned quickly", () => {
+    const pozo = makePozo({ players: 32, courts: 8, algorithm: "balanced" })
+    const started = performance.now()
+    const finished = simulateFullPozo(pozo, () => [5, 3])
+    const perRound = (performance.now() - started) / finished.totalRounds
+    expect(countDuplicates(getPartnerPairs(finished.matches))).toBe(0)
+    expect(perRound).toBeLessThan(250)
+  })
+})
+
+describe("pozo por parejas", () => {
+  function makePairsPozo(opts: {
+    teams: number
+    courts: number
+    matchesPerTeam?: number
+    algorithm?: PairingAlgorithm
+  }): Pozo {
+    const players = playerInputs(opts.teams * 2)
+    return createPozo({
+      name: "Parejas",
+      ownerId: "test-owner",
+      players,
+      teams: Array.from({ length: opts.teams }, (_, i) => ({
+        playerA: players[2 * i].id,
+        playerB: players[2 * i + 1].id,
+      })),
+      config: {
+        format: "parejas",
+        courts: opts.courts,
+        matchesPerPlayer: opts.matchesPerTeam ?? defaultMatchesPerTeam(opts.teams, opts.courts),
+        totalDurationMin: 90,
+        warmupMin: 5,
+        algorithm: opts.algorithm ?? "balanced",
+        allowRepeatPairs: false,
+      },
+    })
+  }
+
+  const teamKey = (p: { playerA: string; playerB: string }) => pairKey(p.playerA, p.playerB)
+  const rematches = (matches: Match[]) =>
+    countDuplicates(matches.map((m) => [teamKey(m.teamA), teamKey(m.teamB)].sort().join("~")))
+
+  it("rejects pairs that don't cover every player exactly once", () => {
+    const players = playerInputs(8)
+    expect(() =>
+      createPozo({
+        name: "x",
+        ownerId: "o",
+        players,
+        teams: [
+          { playerA: "p1", playerB: "p2" },
+          { playerA: "p2", playerB: "p3" },
+        ],
+        config: { ...makePairsPozo({ teams: 4, courts: 2 }).config },
+      }),
+    ).toThrow()
+  })
+
+  it("defaults to every pair meeting every other pair once", () => {
+    expect(defaultMatchesPerTeam(4, 2)).toBe(3)
+    expect(defaultMatchesPerTeam(6, 3)).toBe(5)
+    expect(defaultMatchesPerTeam(5, 2)).toBe(4)
+    expect(computeTotalRounds(10, 2, 4)).toBe(5)
+    expect(computeTotalRounds(8, 2, defaultMatchesPerTeam(4, 2))).toBe(3)
+  })
+
+  it.each([
+    { teams: 4, courts: 2 },
+    { teams: 6, courts: 3 },
+    { teams: 8, courts: 4 },
+    { teams: 16, courts: 8 },
+  ])("$teams pairs on $courts courts: a full round-robin, no rematch, pairs never split", ({ teams, courts }) => {
+    for (const algorithm of ["balanced", "random"] as PairingAlgorithm[]) {
+      for (let seed = 1; seed <= 3; seed++) {
+        seedRandom(seed)
+        const pozo = makePairsPozo({ teams, courts, algorithm })
+        const finished = simulateFullPozo(pozo, () => [
+          Math.floor(Math.random() * 7),
+          Math.floor(Math.random() * 7),
+        ])
+        const fixed = new Set(pozo.teams!.map(teamKey))
+        for (const m of finished.matches) {
+          expect(fixed.has(teamKey(m.teamA))).toBe(true)
+          expect(fixed.has(teamKey(m.teamB))).toBe(true)
+        }
+        expect(finished.matches).toHaveLength((teams - 1) * courts)
+        expect(rematches(finished.matches)).toBe(0)
+      }
+    }
+  })
+
+  it.each([
+    { teams: 5, courts: 2, matchesPerTeam: 4 },
+    { teams: 6, courts: 2, matchesPerTeam: 4 },
+    { teams: 9, courts: 4, matchesPerTeam: 6 },
+    { teams: 14, courts: 6, matchesPerTeam: 8 },
+  ])(
+    "$teams pairs on $courts courts: fair rests and no rematch while avoidable",
+    ({ teams, courts, matchesPerTeam }) => {
+      for (let seed = 1; seed <= 5; seed++) {
+        seedRandom(seed)
+        const finished = simulateFullPozo(
+          makePairsPozo({ teams, courts, matchesPerTeam }),
+          () => [Math.floor(Math.random() * 7), Math.floor(Math.random() * 7)],
+        )
+        const played = new Map<string, number>()
+        for (const m of finished.matches) {
+          for (const t of [m.teamA, m.teamB]) played.set(teamKey(t), (played.get(teamKey(t)) ?? 0) + 1)
+        }
+        const counts = [...played.values()]
+        expect(counts).toHaveLength(teams)
+        expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1)
+        expect(restStreaks(finished)).toBeLessThanOrEqual(1)
+        expect(rematches(finished.matches)).toBe(0)
+      }
+    },
+  )
+
+  it("balanced puts the winning pairs against each other", () => {
+    seedRandom(7)
+    let pozo = startPozo(makePairsPozo({ teams: 8, courts: 4, algorithm: "balanced" }))
+    // Lower pair index always wins: after a round, pairs split into winners
+    // and losers, and balanced should keep those two halves apart.
+    const index = (id: string) => Math.floor((Number(id.slice(1)) - 1) / 2)
+    for (const m of pozo.matches) {
+      const aWins = index(m.teamA.playerA) < index(m.teamB.playerA)
+      pozo = recordMatchResult(pozo, m.id, aWins ? 6 : 1, aWins ? 1 : 6)
+    }
+    const winners = new Set(
+      pozo.matches.map((m) => (m.gamesA! > m.gamesB! ? teamKey(m.teamA) : teamKey(m.teamB))),
+    )
+    pozo = advanceRound(pozo)
+    for (const m of pozo.matches.filter((x) => x.round === 1)) {
+      expect(winners.has(teamKey(m.teamA))).toBe(winners.has(teamKey(m.teamB)))
+    }
+  })
 })

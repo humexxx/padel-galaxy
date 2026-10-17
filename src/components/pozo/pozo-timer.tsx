@@ -153,7 +153,14 @@ export function PozoTimer({
           </p>
         </div>
       )}
-      <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
+      <p
+        className={cn(
+          "text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground",
+          // On a phone the pozo clock in the corner would sit on top of a
+          // long "Partido · Ronda 10 de 12"; drop the label below it.
+          secondary && "mt-8 sm:mt-0",
+        )}
+      >
         {label}
       </p>
       {/* The digits get their own layout animation so the size change scales

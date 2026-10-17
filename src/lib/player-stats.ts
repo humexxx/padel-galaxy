@@ -7,8 +7,8 @@ import {
 } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
-import { computeStandings, sortStandings, type StandingsSort } from "@/lib/pozo/standings"
-import type { Pozo } from "@/lib/pozo/types"
+import { computePozoStandings, sortStandings, type StandingsSort } from "@/lib/pozo/standings"
+import type { PlayerStanding, Pozo } from "@/lib/pozo/types"
 
 /** A single data point in a player's history — one finished pozo. */
 export type PlayerPozoStat = {
@@ -18,8 +18,10 @@ export type PlayerPozoStat = {
   groupId: string | null
   /** Millis since epoch — finishedAt if available, else createdAt. */
   date: number
-  /** How many players the pozo had — the scale a position is out of. */
+  /** How many players (or pairs) were ranked — the scale a position is out of. */
   playerCount: number
+  /** True for a pozo by pairs, where the position is the pair's. */
+  byPairs: boolean
   /** Games this player accumulated in the pozo (sum across all their matches). */
   gamesWon: number
   /** Matches the player's team won. */
@@ -129,17 +131,20 @@ export function computeStat(
   playerId: string,
   sort: StandingsSort,
 ): PlayerPozoStat | null {
-  const standings = computeStandings(pozo.players, pozo.matches)
-  const me = standings.find((s) => s.player.id === playerId)
+  const isMine = (s: PlayerStanding) =>
+    s.player.id === playerId || s.partner?.id === playerId
+  const standings = computePozoStandings(pozo)
+  const me = standings.find(isMine)
   if (!me) return null
   const sorted = sortStandings(standings, sort, pozo.matches)
-  const idx = sorted.findIndex((s) => s.player.id === playerId)
+  const idx = sorted.findIndex(isMine)
   return {
     pozoId: pozo.id,
     pozoName: pozo.name,
     groupId: pozo.groupId ?? null,
     date: pozo.finishedAt ?? pozo.createdAt,
-    playerCount: pozo.players.length,
+    playerCount: standings.length,
+    byPairs: standings.some((s) => s.partner),
     gamesWon: me.gamesWon,
     matchesWon: me.matchesWon,
     matchesLost: me.matchesLost,

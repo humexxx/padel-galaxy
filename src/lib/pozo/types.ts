@@ -2,6 +2,12 @@ export type PairingAlgorithm = "balanced" | "random" | "snake"
 
 export type PozoStatus = "draft" | "warmup" | "playing" | "finished"
 
+/**
+ * "americano": everyone signs up alone and partners rotate every round.
+ * "parejas": pairs are fixed for the whole pozo and play against each other.
+ */
+export type PozoFormat = "americano" | "parejas"
+
 export type Player = {
   id: string
   name: string
@@ -23,6 +29,8 @@ export type Match = {
 }
 
 export type PozoConfig = {
+  /** Absent on pozos created before formats existed, which are americanos. */
+  format?: PozoFormat
   courts: number
   matchesPerPlayer: number
   totalDurationMin: number
@@ -52,6 +60,8 @@ export type Pozo = {
   status: PozoStatus
   config: PozoConfig
   players: Player[]
+  /** The fixed pairs of a "parejas" pozo, in sign-up order. */
+  teams?: Pair[]
   /**
    * Denormalized list of Firebase Auth UIDs for the players that have a
    * linked user account (i.e. `players/{id}.linkedUid` is set). Maintained
@@ -80,6 +90,8 @@ export type Pozo = {
 
 export type PlayerStanding = {
   player: Player
+  /** Set on a "parejas" pozo's rows: the row is the pair `player` + `partner`. */
+  partner?: Player
   matchesPlayed: number
   matchesWon: number
   /** Matches that ended in a tie (gamesA === gamesB). */

@@ -1,7 +1,8 @@
 import { computeTotalRounds, generateRound } from "./algorithms"
-import type { Match, Player, Pozo, PozoConfig } from "./types"
+import type { Match, Pair, Player, Pozo, PozoConfig } from "./types"
 
 export const DEFAULT_CONFIG: PozoConfig = {
+  format: "americano",
   courts: 2,
   matchesPerPlayer: 7,
   totalDurationMin: 90,
@@ -18,6 +19,9 @@ export function createPozo(input: {
    * NOT generate ids — that's the caller's job so the player record and
    * the pozo can be linked. */
   players: Array<{ id: string; name: string }>
+  /** Required when `config.format` is "parejas": the fixed pairs, by
+   * player id. Every player belongs to exactly one pair. */
+  teams?: Pair[]
   config: PozoConfig
   ownerId: string
   /** Required for pozos created from the UI. The migration script may
@@ -32,6 +36,18 @@ export function createPozo(input: {
     id: p.id,
     name: p.name.trim(),
   }))
+  const byPairs = input.config.format === "parejas"
+  if (byPairs) {
+    const ids = (input.teams ?? []).flatMap((t) => [t.playerA, t.playerB])
+    const unique = new Set(ids)
+    if (
+      ids.length !== players.length ||
+      unique.size !== ids.length ||
+      players.some((p) => !unique.has(p.id))
+    ) {
+      throw new Error("Each player must belong to exactly one pair")
+    }
+  }
   const totalRounds = computeTotalRounds(
     players.length,
     input.config.courts,
@@ -54,6 +70,7 @@ export function createPozo(input: {
     status: "draft",
     config: input.config,
     players,
+    ...(byPairs ? { teams: input.teams!.map((t) => ({ playerA: t.playerA, playerB: t.playerB })) } : {}),
     linkedUids,
     matches: [],
     currentRound: 0,

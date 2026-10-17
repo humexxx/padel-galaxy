@@ -467,6 +467,7 @@ function PozoHistoryList({
                     <p className="truncate text-sm font-medium">{s.pozoName}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {shortDate(s.date)} · de {s.playerCount}
+                      {s.byPairs ? " parejas" : ""}
                       {group ? ` · ${group}` : ""}
                     </p>
                   </div>

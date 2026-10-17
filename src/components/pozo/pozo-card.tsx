@@ -5,6 +5,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Button } from "@/components/ui/button"
 import { DeletePozoButton } from "@/components/pozo/delete-pozo-button"
 import { PozoStatusBadge } from "@/components/pozo/status-badge"
+import { pozoSizeLabel } from "@/lib/pozo/format"
 import { formatRelative } from "@/lib/time"
 import type { Pozo } from "@/lib/pozo/types"
 
@@ -21,7 +22,7 @@ export function PozoCard({ pozo }: { pozo: Pozo }) {
         <div className="flex items-center gap-2">
           <UsersIcon className="size-4" />
           <span>
-            {pozo.players.length} jugadores · {pozo.config.courts} canchas
+            {pozoSizeLabel(pozo)} · {pozo.config.courts} canchas
           </span>
         </div>
         <div className="flex items-center gap-2">

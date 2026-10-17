@@ -1,4 +1,5 @@
-import type { Match, Player, PlayerStanding } from "./types"
+import { teamsOf } from "./format"
+import type { Match, Player, PlayerStanding, Pozo } from "./types"
 
 const WIN_POINTS = 3
 const TIE_POINTS = 1
@@ -73,6 +74,27 @@ export function computeStandings(players: Player[], matches: Match[]): PlayerSta
   }
 
   return [...standings.values()]
+}
+
+/**
+ * The rows a pozo is ranked by: one per player in an americano, one per
+ * fixed pair in a pozo by pairs. Partners always share a result, so a
+ * pair's row carries `playerA`'s numbers with the partner attached — and
+ * head-to-head still works, since `playerA` stands in for the pair.
+ */
+export function computePozoStandings(
+  pozo: Pick<Pozo, "players" | "matches" | "config" | "teams">,
+): PlayerStanding[] {
+  const standings = computeStandings(pozo.players, pozo.matches)
+  const teams = teamsOf(pozo)
+  if (!teams) return standings
+  const byId = new Map(standings.map((s) => [s.player.id, s]))
+  const playerById = new Map(pozo.players.map((p) => [p.id, p]))
+  return teams.flatMap((t) => {
+    const row = byId.get(t.playerA)
+    const partner = playerById.get(t.playerB)
+    return row && partner ? [{ ...row, partner }] : []
+  })
 }
 
 /**

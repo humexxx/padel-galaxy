@@ -310,3 +310,68 @@ describe("<PozoForm /> submit flow", () => {
     expect(savePozoMock).not.toHaveBeenCalled()
   })
 })
+
+describe("<PozoForm /> por parejas", () => {
+  function pairSlot(pair: number, player: number): HTMLElement {
+    return screen.getByRole("button", { name: `Pareja ${pair}, jugador ${player}` })
+  }
+
+  async function createInSlot(user: ReturnType<typeof userEvent.setup>, trigger: HTMLElement, name: string) {
+    await user.click(trigger)
+    await user.type(screen.getByPlaceholderText(/buscar/i), name)
+    await user.click(await screen.findByText(new RegExp(`^Crear "${name}"`, "i")))
+  }
+
+  it("saves fixed pairs alongside the players", async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await pickTestGroup(user)
+    await user.click(screen.getByRole("radio", { name: /Por parejas/i }))
+
+    await user.click(pairSlot(1, 1))
+    await user.click(within(await screen.findByRole("listbox")).getByText("Ana"))
+    await user.click(pairSlot(1, 2))
+    await user.click(within(await screen.findByRole("listbox")).getByText("Bruno"))
+    const names = ["Carla", "Diego", "Eli", "Fede", "Gus", "Hugo"]
+    for (let k = 0; k < names.length; k++) {
+      await createInSlot(user, pairSlot(2 + Math.floor(k / 2), (k % 2) + 1), names[k])
+    }
+
+    expect(screen.getByLabelText(/Partidos por pareja/i)).toHaveValue(3)
+    await user.click(screen.getByRole("button", { name: /Crear pozo/i }))
+    await vi.waitFor(() => expect(savePozoMock).toHaveBeenCalledTimes(1))
+
+    const pozo = savePozoMock.mock.calls[0]![0]
+    expect(pozo.config.format).toBe("parejas")
+    expect(pozo.players).toHaveLength(8)
+    expect(pozo.teams).toHaveLength(4)
+    expect(pozo.teams![0]).toEqual({ playerA: "id-ana", playerB: "id-bruno" })
+    const teamIds = pozo.teams!.flatMap((t) => [t.playerA, t.playerB])
+    expect(teamIds.sort()).toEqual(pozo.players.map((p) => p.id).sort())
+    // First round: every match is two of the fixed pairs.
+    expect(pozo.totalRounds).toBe(3)
+  })
+
+  it("blocks a pair with only one player", async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await pickTestGroup(user)
+    await user.click(screen.getByRole("radio", { name: /Por parejas/i }))
+
+    const names = ["A1", "A2", "B1", "B2", "C1", "C2", "D1"]
+    for (let k = 0; k < names.length; k++) {
+      await createInSlot(user, pairSlot(1 + Math.floor(k / 2), (k % 2) + 1), names[k])
+    }
+
+    expect(screen.getByText(/A la pareja 4 le falta un jugador/i)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Crear pozo/i })).toBeDisabled()
+  })
+
+  it("doesn't offer snake, which needs rotating partners", async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.click(screen.getByRole("radio", { name: /Por parejas/i }))
+    expect(screen.queryByText(/Repetir parejas/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/Contra quién juega cada pareja/i)).toBeInTheDocument()
+  })
+})

@@ -2,10 +2,14 @@ import * as React from "react"
 import { useNavigate } from "react-router"
 import {
   ArrowLeftIcon,
+  CheckIcon,
   PlusIcon,
+  ShuffleIcon,
   Trash2Icon,
   UsersIcon,
+  UsersRoundIcon,
   WandSparklesIcon,
+  type LucideIcon,
 } from "lucide-react"
 import { doc, collection } from "firebase/firestore"
 import { toast } from "sonner"
@@ -22,6 +26,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
@@ -39,12 +44,20 @@ import {
   syncGroupParticipants,
 } from "@/lib/groups"
 import { createPlayer, findPlayerByName, normalizeName } from "@/lib/players"
-import { computeTotalRounds, defaultMatchesPerPlayer } from "@/lib/pozo/algorithms"
+import {
+  computeTotalRounds,
+  defaultMatchesPerPlayer,
+  defaultMatchesPerTeam,
+} from "@/lib/pozo/algorithms"
 import { DEFAULT_CONFIG, createPozo, computeMatchDurationMin } from "@/lib/pozo/factory"
+import { FORMAT_DESCRIPTIONS, FORMAT_LABELS } from "@/lib/pozo/format"
 import { savePozo } from "@/lib/storage"
-import type { PairingAlgorithm } from "@/lib/pozo/types"
+import { cn } from "@/lib/utils"
+import type { PairingAlgorithm, PozoFormat } from "@/lib/pozo/types"
 
-const ALGORITHM_OPTIONS: { value: PairingAlgorithm; label: string; description: string }[] = [
+type AlgorithmOption = { value: PairingAlgorithm; label: string; description: string }
+
+const ALGORITHM_OPTIONS: AlgorithmOption[] = [
   {
     value: "balanced",
     label: "Balanceado",
@@ -62,8 +75,32 @@ const ALGORITHM_OPTIONS: { value: PairingAlgorithm; label: string; description: 
   },
 ]
 
+// With fixed pairs the partner is settled, so only who-plays-whom is left
+// to decide — "snake" (strong partner + weak partner) has nothing to do.
+const PAIRS_ALGORITHM_OPTIONS: AlgorithmOption[] = [
+  {
+    value: "balanced",
+    label: "Balanceado",
+    description: "Las parejas que vienen ganando juegan entre sí.",
+  },
+  {
+    value: "random",
+    label: "Aleatorio",
+    description: "Cruces al azar, sin repetir rival hasta jugar contra todas.",
+  },
+]
+
+const FORMAT_OPTIONS: { value: PozoFormat; icon: LucideIcon }[] = [
+  { value: "americano", icon: ShuffleIcon },
+  { value: "parejas", icon: UsersRoundIcon },
+]
+
 const MIN_PLAYERS = 8
 const MIN_COURTS = 2
+
+function isFilled(s: PlayerSelection): boolean {
+  return s.name.trim().length > 0
+}
 
 function emptySlot(): PlayerSelection {
   return { id: null, name: "" }
@@ -89,6 +126,8 @@ export function PozoForm() {
     return `Pozo ${d.toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}`
   })
   const [groupSel, setGroupSel] = React.useState<GroupSelection>({ id: null, name: "" })
+  const [format, setFormat] = React.useState<PozoFormat>("americano")
+  const byPairs = format === "parejas"
   const [courts, setCourts] = React.useState<number>(DEFAULT_CONFIG.courts)
   const [slots, setSlots] = React.useState<PlayerSelection[]>(() =>
     defaultSlots(DEFAULT_CONFIG.courts),
@@ -103,11 +142,31 @@ export function PozoForm() {
   const [allowRepeatPairs, setAllowRepeatPairs] = React.useState<boolean>(DEFAULT_CONFIG.allowRepeatPairs)
   const [submitting, setSubmitting] = React.useState(false)
 
-  // Slots that have a name filled in (existing or new). Memoized so the
-  // dependent derivations below don't recompute on unrelated re-renders.
+  // In a pozo by pairs, slots 2k and 2k+1 are pair k. A pair counts once
+  // both are filled; a half-filled pair is an error, an empty one is ignored.
+  const pairs = React.useMemo(() => {
+    const out: { index: number; a: PlayerSelection; b: PlayerSelection }[] = []
+    for (let i = 0; i + 1 < slots.length; i += 2) {
+      out.push({ index: i / 2, a: slots[i], b: slots[i + 1] })
+    }
+    return out
+  }, [slots])
+  const completePairs = React.useMemo(
+    () => pairs.filter((p) => isFilled(p.a) && isFilled(p.b)),
+    [pairs],
+  )
+  const halfPairs = React.useMemo(
+    () => pairs.filter((p) => isFilled(p.a) !== isFilled(p.b)),
+    [pairs],
+  )
+  // The players that go into the pozo, in order. Memoized so the dependent
+  // derivations below don't recompute on unrelated re-renders.
   const filledSlots = React.useMemo(
-    () => slots.filter((s) => s.name.trim().length > 0),
-    [slots],
+    () =>
+      byPairs
+        ? completePairs.flatMap((p) => [p.a, p.b])
+        : slots.filter((s) => s.name.trim().length > 0),
+    [byPairs, completePairs, slots],
   )
   // IDs already chosen in other slots — passed to each combobox so users can't
   // pick the same person twice.
@@ -133,22 +192,34 @@ export function PozoForm() {
   // Use the expected-when-full count (courts × 4) until the form has real
   // players filled in — otherwise the default shows 0 on the empty form.
   const effectivePlayerCount = filledSlots.length || courts * 4
-  const defaultMatches = defaultMatchesPerPlayer(effectivePlayerCount, courts)
+  const defaultMatches = byPairs
+    ? defaultMatchesPerTeam(effectivePlayerCount / 2, courts)
+    : defaultMatchesPerPlayer(effectivePlayerCount, courts)
   const matchesPerPlayer = matchesOverride ?? defaultMatches
   const totalRounds = computeTotalRounds(filledSlots.length, courts, matchesPerPlayer)
   const matchDurationMin = computeMatchDurationMin(
-    { ...DEFAULT_CONFIG, totalDurationMin, warmupMin, warmupIncludedInTotal: warmupIncluded, courts, matchesPerPlayer, algorithm, allowRepeatPairs },
+    { ...DEFAULT_CONFIG, format, totalDurationMin, warmupMin, warmupIncludedInTotal: warmupIncluded, courts, matchesPerPlayer, algorithm, allowRepeatPairs },
     totalRounds,
   )
 
   // Validate the form on each render but memoize so we only re-validate when
   // an actual input changes (instead of every keystroke in any sibling field).
+  const algorithmOptions = byPairs ? PAIRS_ALGORITHM_OPTIONS : ALGORITHM_OPTIONS
+
   const errors = React.useMemo(() => {
     const out: string[] = []
-    if (filledSlots.length < MIN_PLAYERS)
-      out.push(`Necesitás al menos ${MIN_PLAYERS} jugadores.`)
-    if (filledSlots.length < courts * 4)
-      out.push(`Para ${courts} canchas necesitás al menos ${courts * 4} jugadores.`)
+    if (byPairs) {
+      for (const p of halfPairs) out.push(`A la pareja ${p.index + 1} le falta un jugador.`)
+      if (completePairs.length < MIN_PLAYERS / 2)
+        out.push(`Necesitás al menos ${MIN_PLAYERS / 2} parejas.`)
+      if (completePairs.length < courts * 2)
+        out.push(`Para ${courts} canchas necesitás al menos ${courts * 2} parejas.`)
+    } else {
+      if (filledSlots.length < MIN_PLAYERS)
+        out.push(`Necesitás al menos ${MIN_PLAYERS} jugadores.`)
+      if (filledSlots.length < courts * 4)
+        out.push(`Para ${courts} canchas necesitás al menos ${courts * 4} jugadores.`)
+    }
     const normalizedNames = filledSlots.map((s) => normalizeName(s.name))
     if (new Set(normalizedNames).size !== normalizedNames.length)
       out.push("Hay nombres de jugadores repetidos.")
@@ -158,6 +229,9 @@ export function PozoForm() {
       out.push("La duración total debe ser mayor al tiempo de calentamiento.")
     return out
   }, [
+    byPairs,
+    halfPairs,
+    completePairs,
     filledSlots,
     courts,
     matchesPerPlayer,
@@ -182,8 +256,27 @@ export function PozoForm() {
     setSlots((curr) => [...curr, emptySlot()])
   }
 
+  function addPair() {
+    setSlots((curr) => [...curr, emptySlot(), emptySlot()])
+  }
+
   function removeSlot(index: number) {
     setSlots((curr) => curr.filter((_, i) => i !== index))
+  }
+
+  function removePair(pairIndex: number) {
+    setSlots((curr) => curr.filter((_, i) => Math.floor(i / 2) !== pairIndex))
+  }
+
+  function changeFormat(next: PozoFormat) {
+    setFormat(next)
+    // The default match count means something else per format.
+    setMatchesOverride(null)
+    if (next === "parejas") {
+      if (algorithm === "snake") setAlgorithm("balanced")
+      // Pairs need an even number of slots.
+      setSlots((curr) => (curr.length % 2 === 0 ? curr : [...curr, emptySlot()]))
+    }
   }
 
   function updateSlot(index: number, next: PlayerSelection) {
@@ -277,13 +370,22 @@ export function PozoForm() {
         .map((p) => rosterById.get(p.id)?.linkedUid)
         .filter((u): u is string => typeof u === "string" && u.length > 0)
 
+      const teams = byPairs
+        ? Array.from({ length: resolved.length / 2 }, (_, k) => ({
+            playerA: resolved[2 * k].id,
+            playerB: resolved[2 * k + 1].id,
+          }))
+        : undefined
+
       const pozo = createPozo({
         name,
         players: resolved,
+        teams,
         ownerId: user.uid,
         groupId,
         linkedUids,
         config: {
+          format,
           courts,
           matchesPerPlayer,
           totalDurationMin,
@@ -334,6 +436,24 @@ export function PozoForm() {
         <CardContent>
           <FieldGroup>
             <Field>
+              <FieldLabel>Formato</FieldLabel>
+              <RadioGroup
+                value={format}
+                onValueChange={(v) => v && changeFormat(v as PozoFormat)}
+                className="grid grid-cols-2 gap-3"
+                disabled={submitting}
+              >
+                {FORMAT_OPTIONS.map((o) => (
+                  <FormatCard
+                    key={o.value}
+                    value={o.value}
+                    icon={o.icon}
+                    selected={format === o.value}
+                  />
+                ))}
+              </RadioGroup>
+            </Field>
+            <Field>
               <FieldLabel htmlFor="name">Nombre</FieldLabel>
               <Input
                 id="name"
@@ -375,7 +495,9 @@ export function PozoForm() {
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="matches">Partidos por jugador</FieldLabel>
+                <FieldLabel htmlFor="matches">
+                  {byPairs ? "Partidos por pareja" : "Partidos por jugador"}
+                </FieldLabel>
                 <Input
                   id="matches"
                   type="number"
@@ -389,7 +511,7 @@ export function PozoForm() {
                 />
                 <FieldDescription>
                   Default: <code className="font-mono">{defaultMatches}</code>{" "}
-                  (cada uno juega con cada uno).
+                  {byPairs ? "(cada pareja contra cada pareja)." : "(cada uno juega con cada uno)."}
                 </FieldDescription>
               </Field>
             </div>
@@ -399,9 +521,11 @@ export function PozoForm() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Jugadores</CardTitle>
+          <CardTitle>{byPairs ? "Parejas" : "Jugadores"}</CardTitle>
           <CardDescription>
-            {filledSlots.length} jugadores · necesitás {courts * 4} para llenar las canchas
+            {byPairs
+              ? `${completePairs.length} parejas · necesitás ${courts * 2} para llenar las canchas`
+              : `${filledSlots.length} jugadores · necesitás ${courts * 4} para llenar las canchas`}
           </CardDescription>
           {isAdmin && (
             <CardAction>
@@ -419,61 +543,122 @@ export function PozoForm() {
           )}
         </CardHeader>
         <CardContent>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {slots.map((slot, i) => {
-              // Exclude IDs picked in OTHER slots, but allow the current
-              // slot's own id to remain pickable. We re-use the parent
-              // `pickedIds` Set and just delete this slot's id locally if
-              // present — the cost is O(1) vs `new Set(pickedIds)` per slot
-              // per render (was N×M with empty pozos).
-              const exclude = slot.id && pickedIds.has(slot.id)
-                ? new Set([...pickedIds].filter((id) => id !== slot.id))
-                : pickedIds
-              return (
-                <div key={i} className="flex items-center gap-2">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium tabular-nums text-muted-foreground">
-                    {i + 1}
-                  </span>
-                  <div className="flex-1">
-                    <PlayerCombobox
-                  ownerId={user?.uid}
-                      value={slot}
-                      onChange={(next) => updateSlot(i, next)}
-                      players={roster}
-                      recentIds={recentPlayerIds}
-                      excludeIds={exclude}
-                      placeholder={`Jugador ${i + 1}`}
-                      label={`Jugador ${i + 1}`}
-                      disabled={submitting}
-                    />
+          {byPairs ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {pairs.map((pair) => (
+                  <div key={pair.index} className="rounded-xl border bg-card p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium">Pareja {pair.index + 1}</p>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="-my-1 -mr-1 size-9 sm:size-8"
+                        onClick={() => removePair(pair.index)}
+                        aria-label={`Quitar pareja ${pair.index + 1}`}
+                        disabled={slots.length <= MIN_PLAYERS || submitting}
+                      >
+                        <Trash2Icon className="size-4" />
+                      </Button>
+                    </div>
+                    <div className="grid gap-2">
+                      {[0, 1].map((j) => {
+                        const i = pair.index * 2 + j
+                        const slot = slots[i]
+                        const exclude = slot.id && pickedIds.has(slot.id)
+                          ? new Set([...pickedIds].filter((id) => id !== slot.id))
+                          : pickedIds
+                        return (
+                          <PlayerCombobox
+                            key={i}
+                            ownerId={user?.uid}
+                            value={slot}
+                            onChange={(next) => updateSlot(i, next)}
+                            players={roster}
+                            recentIds={recentPlayerIds}
+                            excludeIds={exclude}
+                            placeholder={`Jugador ${j + 1}`}
+                            label={`Pareja ${pair.index + 1}, jugador ${j + 1}`}
+                            disabled={submitting}
+                          />
+                        )
+                      })}
+                    </div>
                   </div>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="size-11 sm:size-9"
-                    onClick={() => removeSlot(i)}
-                    aria-label={`Quitar jugador ${i + 1}`}
-                    disabled={slots.length <= MIN_PLAYERS || submitting}
-                  >
-                    <Trash2Icon className="size-4" />
-                  </Button>
-                </div>
-              )
-            })}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={addSlot}
-            className="mt-3 w-full"
-          >
-            <PlusIcon className="size-4" />
-            Agregar jugador
-          </Button>
+                ))}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addPair}
+                className="mt-3 w-full"
+              >
+                <PlusIcon className="size-4" />
+                Agregar pareja
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {slots.map((slot, i) => {
+                  // Exclude IDs picked in OTHER slots, but allow the current
+                  // slot's own id to remain pickable. We re-use the parent
+                  // `pickedIds` Set and just delete this slot's id locally if
+                  // present — the cost is O(1) vs `new Set(pickedIds)` per slot
+                  // per render (was N×M with empty pozos).
+                  const exclude = slot.id && pickedIds.has(slot.id)
+                    ? new Set([...pickedIds].filter((id) => id !== slot.id))
+                    : pickedIds
+                  return (
+                    <div key={i} className="flex items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium tabular-nums text-muted-foreground">
+                        {i + 1}
+                      </span>
+                      <div className="flex-1">
+                        <PlayerCombobox
+                          ownerId={user?.uid}
+                          value={slot}
+                          onChange={(next) => updateSlot(i, next)}
+                          players={roster}
+                          recentIds={recentPlayerIds}
+                          excludeIds={exclude}
+                          placeholder={`Jugador ${i + 1}`}
+                          label={`Jugador ${i + 1}`}
+                          disabled={submitting}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-11 sm:size-9"
+                        onClick={() => removeSlot(i)}
+                        aria-label={`Quitar jugador ${i + 1}`}
+                        disabled={slots.length <= MIN_PLAYERS || submitting}
+                      >
+                        <Trash2Icon className="size-4" />
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addSlot}
+                className="mt-3 w-full"
+              >
+                <PlusIcon className="size-4" />
+                Agregar jugador
+              </Button>
+            </>
+          )}
           <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <UsersIcon className="size-3.5" /> Mínimo {MIN_PLAYERS} jugadores. Buscalos en el roster
-            o creá uno nuevo escribiendo el nombre. Los resultados quedan vinculados a cada persona.
+            <UsersIcon className="size-3.5 shrink-0" />
+            {byPairs
+              ? `Mínimo ${MIN_PLAYERS / 2} parejas. Cada pareja juega junta todo el pozo y los resultados cuentan para los dos.`
+              : `Mínimo ${MIN_PLAYERS} jugadores. Buscalos en el roster o creá uno nuevo escribiendo el nombre. Los resultados quedan vinculados a cada persona.`}
           </p>
         </CardContent>
       </Card>
@@ -551,8 +736,12 @@ export function PozoForm() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Emparejamientos</CardTitle>
-          <CardDescription>Cómo se arman los partidos siguientes.</CardDescription>
+          <CardTitle>{byPairs ? "Cruces" : "Emparejamientos"}</CardTitle>
+          <CardDescription>
+            {byPairs
+              ? "Contra quién juega cada pareja en cada ronda."
+              : "Cómo se arman los partidos siguientes."}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -566,12 +755,12 @@ export function PozoForm() {
               <SelectTrigger className="w-full">
                 <SelectValue>
                   {(value) =>
-                    ALGORITHM_OPTIONS.find((o) => o.value === value)?.label ?? "Elegir…"
+                    algorithmOptions.find((o) => o.value === value)?.label ?? "Elegir…"
                   }
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {ALGORITHM_OPTIONS.map((o) => (
+                {algorithmOptions.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     {o.label}
                   </SelectItem>
@@ -579,19 +768,23 @@ export function PozoForm() {
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              {ALGORITHM_OPTIONS.find((o) => o.value === algorithm)?.description}
+              {algorithmOptions.find((o) => o.value === algorithm)?.description}
             </p>
           </div>
-          <Separator />
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-0.5">
-              <Label htmlFor="repeat">Repetir parejas</Label>
-              <p className="text-xs text-muted-foreground">
-                Si está apagado, el algoritmo intenta que nadie repita compañero/a.
-              </p>
-            </div>
-            <Switch id="repeat" checked={allowRepeatPairs} onCheckedChange={setAllowRepeatPairs} />
-          </div>
+          {!byPairs && (
+            <>
+              <Separator />
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-0.5">
+                  <Label htmlFor="repeat">Repetir parejas</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Si está apagado, el algoritmo intenta que nadie repita compañero/a.
+                  </p>
+                </div>
+                <Switch id="repeat" checked={allowRepeatPairs} onCheckedChange={setAllowRepeatPairs} />
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 
@@ -612,5 +805,43 @@ export function PozoForm() {
         </Button>
       </div>
     </form>
+  )
+}
+
+function FormatCard({
+  value,
+  icon: Icon,
+  selected,
+}: {
+  value: PozoFormat
+  icon: LucideIcon
+  selected: boolean
+}) {
+  return (
+    <Label
+      htmlFor={`format-${value}`}
+      className={cn(
+        "relative flex h-full cursor-pointer flex-col items-start gap-2 rounded-xl border-2 p-3 transition-all sm:p-4",
+        "hover:border-primary/40",
+        selected ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card",
+      )}
+    >
+      <RadioGroupItem id={`format-${value}`} value={value} className="sr-only" />
+      {selected && (
+        <span
+          aria-hidden
+          className="absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"
+        >
+          <CheckIcon className="size-3" strokeWidth={3} />
+        </span>
+      )}
+      <Icon className={cn("size-5", selected ? "text-primary" : "text-muted-foreground")} />
+      <span className="space-y-0.5">
+        <span className="block text-sm font-semibold">{FORMAT_LABELS[value]}</span>
+        <span className="block text-xs font-normal leading-snug text-muted-foreground">
+          {FORMAT_DESCRIPTIONS[value]}
+        </span>
+      </span>
+    </Label>
   )
 }

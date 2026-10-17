@@ -23,7 +23,7 @@ import {
   sortStandings,
   type StandingsSort,
 } from "@/lib/pozo/standings"
-import type { Match, PlayerStanding } from "@/lib/pozo/types"
+import type { Match, Player, PlayerStanding } from "@/lib/pozo/types"
 
 type Props = {
   standings: PlayerStanding[]
@@ -76,6 +76,7 @@ export function StandingsTable({
 
   // Two column layouts. Games mode shows games totals + diff; match-focused
   // modes show wins/ties/losses + diff (+ points only for "points").
+  const byPairs = standings.some((s) => s.partner)
   const gamesFocused = sort === "games"
   const matchFocused = !gamesFocused
   const showPoints = sort === "points"
@@ -117,7 +118,7 @@ export function StandingsTable({
           <TableHeader>
             <TableRow>
               <TableHead className="w-10 pl-4">#</TableHead>
-              <TableHead>Jugador</TableHead>
+              <TableHead>{byPairs ? "Pareja" : "Jugador"}</TableHead>
               <TableHead className="text-center" title="Partidos jugados">
                 PJ
               </TableHead>
@@ -182,13 +183,14 @@ export function StandingsTable({
               <TableRow key={s.player.id} className={cn(i < highlightTop && "bg-primary/5")}>
                 <TableCell className="pl-4 font-semibold tabular-nums">{i + 1}</TableCell>
                 <TableCell className="font-medium">
-                  <Link
-                    to={`/jugadores/${s.player.id}`}
-                    state={{ from: fromPath }}
-                    className="hover:underline"
-                  >
-                    {s.player.name}
-                  </Link>
+                  {s.partner ? (
+                    <div className="flex flex-col leading-tight">
+                      <PlayerLink player={s.player} from={fromPath} />
+                      <PlayerLink player={s.partner} from={fromPath} />
+                    </div>
+                  ) : (
+                    <PlayerLink player={s.player} from={fromPath} />
+                  )}
                 </TableCell>
                 <TableCell className="text-center tabular-nums text-muted-foreground">
                   {s.matchesPlayed}
@@ -253,5 +255,13 @@ export function StandingsTable({
         </Table>
       </CardContent>
     </Card>
+  )
+}
+
+function PlayerLink({ player, from }: { player: Player; from: string }) {
+  return (
+    <Link to={`/jugadores/${player.id}`} state={{ from }} className="hover:underline">
+      {player.name}
+    </Link>
   )
 }

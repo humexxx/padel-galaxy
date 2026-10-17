@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 
-import { computeStandings, headToHeadScore, sortStandings } from "./standings"
-import type { Match, Player } from "./types"
+import { computePozoStandings, computeStandings, headToHeadScore, sortStandings } from "./standings"
+import type { Match, Player, Pozo } from "./types"
 
 const players: Player[] = [
   { id: "A", name: "Ana" },
@@ -450,5 +450,41 @@ describe("sortStandings purity", () => {
     sortStandings(standings, "matchesWon", matches)
     sortStandings(standings, "points", matches)
     expect(standings.map((s) => s.player.id)).toEqual(original)
+  })
+})
+
+describe("computePozoStandings", () => {
+  const config: Pozo["config"] = {
+    courts: 1,
+    matchesPerPlayer: 1,
+    totalDurationMin: 60,
+    warmupMin: 0,
+    algorithm: "balanced",
+    allowRepeatPairs: false,
+  }
+  const matches = [match(["A", "B"], ["C", "D"], 6, 3)]
+
+  it("keeps one row per player in an americano", () => {
+    const rows = computePozoStandings({ players, matches, config })
+    expect(rows).toHaveLength(4)
+    expect(rows.every((r) => r.partner === undefined)).toBe(true)
+  })
+
+  it("collapses to one row per pair, carrying the partner", () => {
+    const rows = computePozoStandings({
+      players,
+      matches,
+      config: { ...config, format: "parejas" },
+      teams: [
+        { playerA: "A", playerB: "B" },
+        { playerA: "C", playerB: "D" },
+      ],
+    })
+    expect(rows.map((r) => [r.player.name, r.partner?.name, r.matchesWon])).toEqual([
+      ["Ana", "Bruno", 1],
+      ["Carla", "Diego", 0],
+    ])
+    const sorted = sortStandings(rows, "points", matches)
+    expect(sorted[0].player.id).toBe("A")
   })
 })

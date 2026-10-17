@@ -74,6 +74,36 @@ describe("computeStat", () => {
     expect(stat.playerCount).toBe(4)
   })
 
+  it("ranks a pozo by pairs by pair: both partners share the position", () => {
+    const six: Player[] = [
+      ...players,
+      { id: "E", name: "Eli" },
+      { id: "F", name: "Fede" },
+    ]
+    const byPairs = pozo({
+      players: six,
+      config: { ...pozo({}).config, format: "parejas" },
+      teams: [
+        { playerA: "A", playerB: "B" },
+        { playerA: "C", playerB: "D" },
+        { playerA: "E", playerB: "F" },
+      ],
+      matches: [
+        match(["A", "B"], ["C", "D"], 6, 2),
+        match(["C", "D"], ["E", "F"], 6, 4),
+        match(["A", "B"], ["E", "F"], 6, 3),
+      ],
+    })
+    for (const id of ["A", "B"]) {
+      const stat = computeStat(byPairs, id, "matchesWon")!
+      expect(stat.finalPosition).toBe(1)
+      expect(stat.playerCount).toBe(3)
+      expect(stat.byPairs).toBe(true)
+    }
+    expect(computeStat(byPairs, "D", "matchesWon")!.finalPosition).toBe(2)
+    expect(computeStat(byPairs, "F", "matchesWon")!.finalPosition).toBe(3)
+  })
+
   it("dates a pozo by when it finished, falling back to creation", () => {
     expect(computeStat(pozo({ finishedAt: 5_000 }), "A", "games")!.date).toBe(5_000)
     expect(
@@ -126,6 +156,7 @@ describe("summarizeHistory", () => {
       groupId: null,
       date: 0,
       playerCount: 8,
+      byPairs: false,
       gamesWon: 0,
       matchesWon: 0,
       matchesLost: 0,

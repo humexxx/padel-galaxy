@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
+    "@fontsource-variable/google-sans-code": "^5.3.3",
+    "@fontsource-variable/google-sans-flex": "^5.3.5",
     "@radix-ui/react-slot": "^1.2.4",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",

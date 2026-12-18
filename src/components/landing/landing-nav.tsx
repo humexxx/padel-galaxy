@@ -38,7 +38,7 @@ export function LandingNav() {
           <InstallAppButton className="h-10 rounded-full text-[13px] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 sm:h-8" />
           <Link
             to="/login"
-            className="inline-flex h-10 items-center justify-center gap-1 rounded-full bg-zinc-900 px-4 text-[13px] font-medium text-white transition hover:bg-zinc-800 sm:h-8"
+            className="inline-flex h-10 items-center justify-center gap-1 rounded-full bg-[#0b57d0] px-5 text-[13px] font-medium text-white transition hover:bg-[#0a4fbd] sm:h-8"
           >
             Ingresar
             <ArrowRightIcon className="!size-3" />

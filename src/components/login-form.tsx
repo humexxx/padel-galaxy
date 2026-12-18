@@ -164,7 +164,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"form">)
                 size="icon-xs"
                 // The eye stays icon-sized; the hit area grows to 40 px on
                 // phones so it can be tapped without hitting the input.
-                className="size-10 sm:size-6"
+                className="mr-1 size-10 rounded-full sm:size-8"
                 onClick={() => setShowPassword((v) => !v)}
                 disabled={busy}
                 aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}

@@ -10,6 +10,7 @@ import { collection, doc } from "firebase/firestore"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { Fab, FabSpacer } from "@/components/fab"
 import { Card } from "@/components/ui/card"
 import {
   Dialog,
@@ -66,12 +67,8 @@ export function PozosPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="space-y-4">
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="pozos" className="text-xs">
-            Pozos
-          </TabsTrigger>
-          <TabsTrigger value="grupos" className="text-xs">
-            Grupos
-          </TabsTrigger>
+          <TabsTrigger value="pozos">Pozos</TabsTrigger>
+          <TabsTrigger value="grupos">Grupos</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pozos" className="space-y-4">
@@ -80,7 +77,7 @@ export function PozosPage() {
               and the empty-state card, adding a phantom gap (the
               `space-y-4` on the parent counts the empty div as a child). */}
           {(isAdmin || (hydrated && active.length > 0)) && (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {isAdmin && <CreatePozoCard />}
               {hydrated &&
                 active.map((p) => (
@@ -97,17 +94,29 @@ export function PozosPage() {
           <GroupsSection isAdmin={isAdmin} />
         </TabsContent>
       </Tabs>
+      {isAdmin && tab === "pozos" && (
+        <>
+          <FabSpacer />
+          <Fab asChild>
+            <Link to="/pozos/nuevo">
+              <PlusIcon />
+              Nuevo pozo
+            </Link>
+          </Fab>
+        </>
+      )}
     </PageContainer>
   )
 }
 
+// On phones the FAB is the way in; the card would just push the pozos down.
 function CreatePozoCard() {
   return (
     <Link
       to="/pozos/nuevo"
       aria-label="Crear pozo"
       className={cn(
-        "rounded-xl ring-offset-background transition",
+        "hidden rounded-2xl ring-offset-background transition sm:block",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
       )}
     >
@@ -134,7 +143,7 @@ function EmptyPozosHint({ canCreate }: { canCreate: boolean }) {
       <Text variant="muted" className="max-w-md text-sm">
         {canCreate ? (
           <>
-            Usá la card de arriba para crear el primero. Cuando termines uno, va
+            Creá el primero con «Nuevo pozo». Cuando termines uno, va
             a aparecer en{" "}
             <Link
               to="/historial"

@@ -14,6 +14,7 @@ import {
 import { doc, collection } from "firebase/firestore"
 import { toast } from "sonner"
 
+import { ActionBar } from "@/components/action-bar"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -806,21 +807,28 @@ export function PozoForm() {
       </Card>
 
       {errors.length > 0 && (
-        <ul className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <ul className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {errors.map((e, i) => (
             <li key={i}>{e}</li>
           ))}
         </ul>
       )}
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-        <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+      <ActionBar>
+        {/* The back arrow up top already cancels; on a phone the bar keeps
+            only the one action that finishes the form. */}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => navigate(-1)}
+          className="hidden sm:inline-flex"
+        >
           Cancelar
         </Button>
         <Button type="submit" disabled={errors.length > 0 || submitting}>
           {submitting ? "Creando…" : "Crear pozo"}
         </Button>
-      </div>
+      </ActionBar>
     </form>
   )
 }

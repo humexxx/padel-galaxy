@@ -8,9 +8,9 @@ type Props = {
 export function BrandLogo({ className, showWordmark = true }: Props) {
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
-      <LogoMark className="size-7 shrink-0" />
+      <LogoMark className="size-7 shrink-0 text-primary" />
       {showWordmark && (
-        <span className="text-base font-bold tracking-tight">
+        <span className="text-[1.375rem] leading-7 font-normal text-foreground">
           Padel Galaxy
         </span>
       )}

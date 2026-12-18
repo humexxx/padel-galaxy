@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { Fab, FabSpacer } from "@/components/fab"
 import { ResponsiveConfirm, type ConfirmAction } from "@/components/ui/responsive-confirm"
 import { SearchField } from "@/components/ui/search-field"
 import {
@@ -200,11 +201,8 @@ export function ClasesPage() {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <div className="hidden lg:block">{exportButton}</div>
-          <Button
-            onClick={openCreate}
-            className="h-11 w-full sm:h-9 sm:w-auto"
-          >
-            <CalendarPlusIcon className="size-4" />
+          <Button onClick={openCreate} className="hidden sm:inline-flex">
+            <CalendarPlusIcon />
             Agendar clase
           </Button>
         </div>
@@ -385,6 +383,11 @@ export function ClasesPage() {
         record={pendingDelete}
         onClose={() => setPendingDelete(null)}
       />
+      <FabSpacer />
+      <Fab onClick={openCreate}>
+        <CalendarPlusIcon />
+        Agendar clase
+      </Fab>
     </PageContainer>
   )
 }

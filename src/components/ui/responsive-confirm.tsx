@@ -17,7 +17,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { useIsMobile } from "@/hooks/use-media-query"
-import { cn } from "@/lib/utils"
 
 export type ConfirmAction = {
   label: string
@@ -40,11 +39,10 @@ type Props = {
 }
 
 /**
- * A confirmation that fits the platform. On a phone it is an iOS action
- * sheet: the options rise from the bottom as one grouped card, red for
- * what destroys, and "Cancelar" stands apart in its own card so it can't
- * be hit by mistake. From `sm` up it is the centered dialog with the same
- * choices as stacked buttons.
+ * A confirmation that fits the platform. On a phone it is a Material bottom
+ * sheet: the question on top and the choices as full-width buttons at the
+ * bottom edge, where the thumb already is, with "Cancelar" last. From `sm`
+ * up it is the centered dialog with the same choices.
  */
 export function ResponsiveConfirm({
   open,
@@ -63,45 +61,38 @@ export function ResponsiveConfirm({
         <SheetContent
           side="bottom"
           showCloseButton={false}
-          className="gap-2 border-0 bg-transparent p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-none"
+          className="gap-5 px-6 pt-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
         >
-          <div className="overflow-hidden rounded-2xl bg-popover">
-            <SheetHeader className="items-center gap-1 border-b px-6 py-3 text-center">
-              <SheetTitle className="text-[13px] font-semibold text-muted-foreground">
-                {title}
-              </SheetTitle>
-              {description && (
-                <SheetDescription className="text-[13px]">
-                  {description}
-                </SheetDescription>
-              )}
-            </SheetHeader>
+          <div aria-hidden className="mx-auto mt-4 h-1 w-8 rounded-full bg-muted-foreground/40" />
+          <SheetHeader className="gap-2 p-0 text-left">
+            <SheetTitle className="text-[1.375rem] leading-7 font-normal">{title}</SheetTitle>
+            {description && (
+              <SheetDescription className="text-sm">{description}</SheetDescription>
+            )}
+          </SheetHeader>
+          <div className="flex flex-col gap-2">
             {actions.map((action, i) => (
               <Button
                 key={action.label}
-                variant="ghost"
-                className={cn(
-                  "h-14 w-full rounded-none text-[17px] font-normal",
-                  i > 0 && "border-t",
-                  action.destructive
-                    ? "text-destructive hover:text-destructive"
-                    : "text-primary hover:text-primary",
-                )}
+                variant={
+                  action.destructive ? "destructive" : i === 0 ? "default" : "secondary"
+                }
+                className="w-full"
                 disabled={busy || action.disabled}
                 onClick={action.onSelect}
               >
                 {action.label}
               </Button>
             ))}
+            <Button
+              variant="ghost"
+              className="w-full text-primary"
+              disabled={busy}
+              onClick={() => onOpenChange(false)}
+            >
+              {cancelLabel}
+            </Button>
           </div>
-          <Button
-            variant="ghost"
-            className="h-14 w-full rounded-2xl bg-popover text-[17px] font-semibold text-primary hover:text-primary"
-            disabled={busy}
-            onClick={() => onOpenChange(false)}
-          >
-            {cancelLabel}
-          </Button>
         </SheetContent>
       </Sheet>
     )

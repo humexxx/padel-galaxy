@@ -229,21 +229,20 @@ export function InstallAppBanner() {
 
   return (
     <>
-      {/* The banner floats over the page; this spacer extends the page by
-          its height so the last content can scroll clear of it. */}
-      <div aria-hidden className="h-24 sm:hidden" />
       <div
+        // In the flow at the top of the page, not floating: the bottom edge
+        // belongs to the navigation bar and the page's own actions.
         // sm:hidden — above this width the header button is visible and a
         // banner would just be a second ask for the same thing.
-        className="fixed inset-x-3 bottom-[calc(3.25rem+env(safe-area-inset-bottom)+0.75rem)] z-50 flex items-center gap-3 rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur sm:hidden"
+        className="mx-4 mt-2 flex items-center gap-3 rounded-2xl bg-secondary/60 p-3 sm:hidden"
         role="region"
         aria-label="Instalar la app"
       >
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card">
           <DownloadIcon className="size-4 text-primary" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold leading-tight">
+          <p className="text-sm font-medium leading-tight">
             Instalá Padel Galaxy
           </p>
           <p className="text-xs text-muted-foreground">

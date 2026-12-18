@@ -19,6 +19,7 @@ import { toast } from "sonner"
 
 import { useAuth } from "@/contexts/auth-context"
 import { useGroups } from "@/hooks/use-groups"
+import { ActionBar } from "@/components/action-bar"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -89,6 +90,9 @@ export function PozoView({ pozo, onUpdate }: Props) {
     [pozo.players],
   )
   const roundComplete = isRoundComplete(pozo)
+  const pendingResults = getCurrentMatches(pozo).filter(
+    (m) => m.gamesA === null || m.gamesB === null,
+  ).length
   const standings = React.useMemo(() => computePozoStandings(pozo), [pozo])
   const decided = React.useMemo(() => finalRoundOrder(pozo), [pozo])
   const finalIndex = finalRoundIndex(pozo)
@@ -332,20 +336,27 @@ export function PozoView({ pozo, onUpdate }: Props) {
               ))}
             </div>
           )}
+          {isViewingCurrent && canEdit && isAdmin && !roundComplete && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={fillRoundRandomly}
+              title="Cargar scores al azar en los partidos sin resultado (admin)"
+              className="w-full sm:w-auto"
+            >
+              <WandSparklesIcon className="size-4" />
+              Resultados al azar
+            </Button>
+          )}
           {isViewingCurrent && canEdit && (
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-              {isAdmin && !roundComplete && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={fillRoundRandomly}
-                  title="Cargar scores al azar en los partidos sin resultado (admin)"
-                  className="sm:mr-auto"
-                >
-                  <WandSparklesIcon className="size-4" />
-                  Resultados al azar
-                </Button>
+            <ActionBar>
+              {!roundComplete && pozo.status === "playing" && (
+                <p className="text-center text-xs text-muted-foreground sm:mr-auto">
+                  {pendingResults === 1
+                    ? "Falta 1 resultado para avanzar"
+                    : `Faltan ${pendingResults} resultados para avanzar`}
+                </p>
               )}
               {!isLastRound ? (
                 <Button
@@ -354,19 +365,15 @@ export function PozoView({ pozo, onUpdate }: Props) {
                   onClick={handleNextRound}
                 >
                   {pozo.currentRound + 1 === finalIndex ? "Ir a la final" : "Siguiente ronda"}
-                  <ArrowRightIcon className="size-4" />
+                  <ArrowRightIcon />
                 </Button>
               ) : (
-                <Button
-                  size="lg"
-                  disabled={!roundComplete}
-                  onClick={handleNextRound}
-                >
+                <Button size="lg" disabled={!roundComplete} onClick={handleNextRound}>
                   Finalizar pozo
-                  <Trophy className="size-4" />
+                  <Trophy />
                 </Button>
               )}
-            </div>
+            </ActionBar>
           )}
         </TabsContent>
 

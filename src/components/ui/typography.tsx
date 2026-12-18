@@ -15,13 +15,15 @@ import { cn } from "@/lib/utils"
 const headingVariants = cva("text-foreground text-balance", {
   variants: {
     level: {
-      display: "text-5xl font-extrabold tracking-tight lg:text-6xl",
-      h1: "text-4xl font-extrabold tracking-tight",
-      h2: "text-3xl font-semibold tracking-tight",
-      h3: "text-2xl font-semibold tracking-tight",
-      h4: "text-xl font-semibold tracking-tight",
-      h5: "text-lg font-semibold tracking-tight",
-      h6: "text-base font-semibold tracking-tight",
+      // Material's type scale: large type is regular weight, and weight
+      // only steps up to medium for titles.
+      display: "text-[2.75rem] leading-[1.15] font-normal tracking-tight lg:text-[3.5rem]",
+      h1: "text-[1.75rem] leading-9 font-normal sm:text-[2rem] sm:leading-10",
+      h2: "text-2xl leading-8 font-normal",
+      h3: "text-[1.375rem] leading-7 font-normal",
+      h4: "text-lg leading-6 font-medium",
+      h5: "text-base leading-6 font-medium tracking-[0.005em]",
+      h6: "text-sm leading-5 font-medium tracking-[0.01em]",
     },
   },
   defaultVariants: {

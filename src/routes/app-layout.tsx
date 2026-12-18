@@ -2,6 +2,7 @@ import { Outlet, useLocation } from "react-router"
 
 import { InstallAppBanner } from "@/components/install-app"
 import { MobileTabBar } from "@/components/mobile-tab-bar"
+import { NavRail } from "@/components/nav-rail"
 import { PageTransition } from "@/components/page-transition"
 import { SiteHeader } from "@/components/site-header"
 import { StarsBackground } from "@/components/stars-background"
@@ -13,15 +14,20 @@ export function AppLayout() {
   const items = useNavItems()
   return (
     <StarsBackground className="flex min-h-svh flex-col">
-      <SiteHeader items={items} />
-      <VerifyEmailBanner />
-      {/* Bottom padding clears the phone tab bar and the home indicator. */}
-      <main className="flex-1 pb-[calc(3.25rem+env(safe-area-inset-bottom))] sm:pb-0">
-        <PageTransition key={location.pathname}>
-          <Outlet />
-        </PageTransition>
-      </main>
-      <InstallAppBanner />
+      <SiteHeader />
+      <div className="flex flex-1">
+        <NavRail items={items} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <VerifyEmailBanner />
+          <InstallAppBanner />
+          {/* Bottom padding clears the phone navigation bar. */}
+          <main className="flex-1 pb-(--bottom-nav)">
+            <PageTransition key={location.pathname}>
+              <Outlet />
+            </PageTransition>
+          </main>
+        </div>
+      </div>
       <MobileTabBar items={items} />
     </StarsBackground>
   )

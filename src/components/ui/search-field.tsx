@@ -15,10 +15,10 @@ export function SearchField({
 }: React.ComponentProps<typeof Input>) {
   return (
     <div className={cn("relative w-full", className)}>
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
       <Input
         type="search"
-        className="rounded-xl border-transparent bg-muted pl-9 shadow-none focus-visible:bg-background dark:bg-muted dark:focus-visible:bg-background"
+        className="rounded-full border-transparent bg-muted pl-12 hover:border-transparent hover:bg-muted/70 focus-visible:bg-card focus-visible:shadow-elevation-1 focus-visible:ring-0 focus-visible:border-transparent"
         aria-label={props.placeholder?.replace(/…$/, "")}
         {...props}
       />

@@ -87,7 +87,7 @@ const HIGHLIGHTS = [
  */
 function FauxHistoryChart() {
   return (
-    <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-[0_30px_120px_-20px_oklch(0.55_0.10_265/0.22)]">
+    <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-[0_30px_120px_-20px_oklch(0.49_0.19_262/0.22)]">
       <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-6 sm:p-8">
         <div className="mb-4 flex items-end justify-between">
           <div>
@@ -178,7 +178,7 @@ function FauxHistoryChart() {
 
         <div className="mt-4 flex items-center gap-4 text-xs">
           <span className="inline-flex items-center gap-1.5 text-zinc-700">
-            <span className="inline-block h-0.5 w-4 rounded bg-[oklch(0.55_0.10_265)]" />
+            <span className="inline-block h-0.5 w-4 rounded bg-[oklch(0.49_0.19_262)]" />
             Games
           </span>
           <span className="inline-flex items-center gap-1.5 text-zinc-500">

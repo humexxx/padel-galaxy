@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "@fontsource-variable/google-sans-flex/wght.css";
+@import "@fontsource-variable/google-sans-code/wght.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
@@ -7,9 +9,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+  --font-sans: "Google Sans Flex Variable", "Google Sans", Roboto, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+  --font-mono: "Google Sans Code Variable", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, "Liberation Mono", "Courier New", monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -41,6 +43,11 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-surface-container: var(--surface-container);
+  --shadow-elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --shadow-elevation-2: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+  --shadow-elevation-3: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -50,73 +57,94 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Material 3 roles on shadcn's names, with Google's baseline blue.
+ *   background  = surface            card      = surface container lowest
+ *   muted       = surface container high        secondary = secondary container
+ *   accent      = the hover/pressed state layer on menus and list rows
+ *   border      = outline variant    input     = outline (field borders) */
 :root {
-  --background: oklch(0.99 0.004 250);
-  --foreground: oklch(0.22 0.03 270);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.03 270);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.03 270);
-  --primary: oklch(0.55 0.10 265);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0.012 260);
-  --secondary-foreground: oklch(0.3 0.04 265);
-  --muted: oklch(0.96 0.008 250);
-  --muted-foreground: oklch(0.52 0.018 260);
-  --accent: oklch(0.94 0.05 150);
-  --accent-foreground: oklch(0.3 0.05 150);
-  --destructive: oklch(0.62 0.15 27);
-  --border: oklch(0.92 0.008 260);
-  --input: oklch(0.92 0.008 260);
-  --ring: oklch(0.6 0.08 265);
-  --chart-1: oklch(0.6 0.1 265);
-  --chart-2: oklch(0.7 0.12 150);
-  --chart-3: oklch(0.65 0.13 50);
-  --chart-4: oklch(0.6 0.14 320);
-  --chart-5: oklch(0.55 0.11 200);
-  --radius: 0.7rem;
-  --sidebar: oklch(0.98 0.004 250);
-  --sidebar-foreground: oklch(0.22 0.03 270);
-  --sidebar-primary: oklch(0.55 0.10 265);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.94 0.03 260);
-  --sidebar-accent-foreground: oklch(0.3 0.04 265);
-  --sidebar-border: oklch(0.92 0.008 260);
-  --sidebar-ring: oklch(0.6 0.08 265);
+  --background: #f8fafd;
+  --foreground: #1f1f1f;
+  --card: #ffffff;
+  --card-foreground: #1f1f1f;
+  --popover: #ffffff;
+  --popover-foreground: #1f1f1f;
+  --surface-container: #f0f4f9;
+  --primary: #0b57d0;
+  --primary-foreground: #ffffff;
+  --secondary: #d3e3fd;
+  --secondary-foreground: #041e49;
+  --muted: #e9eef6;
+  --muted-foreground: #444746;
+  --accent: #e9eef6;
+  --accent-foreground: #1f1f1f;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --border: #dde3ea;
+  --input: #8e918f;
+  --ring: #0b57d0;
+  --chart-1: #0b57d0;
+  --chart-2: #188038;
+  --chart-3: #e37400;
+  --chart-4: #a142f4;
+  --chart-5: #12a4af;
+  --radius: 0.75rem;
+  --sidebar: #f0f4f9;
+  --sidebar-foreground: #1f1f1f;
+  --sidebar-primary: #0b57d0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #d3e3fd;
+  --sidebar-accent-foreground: #041e49;
+  --sidebar-border: #dde3ea;
+  --sidebar-ring: #0b57d0;
 }
 
 .dark {
-  --background: oklch(0.18 0.025 275);
-  --foreground: oklch(0.96 0.005 250);
-  --card: oklch(0.23 0.03 275);
-  --card-foreground: oklch(0.96 0.005 250);
-  --popover: oklch(0.23 0.03 275);
-  --popover-foreground: oklch(0.96 0.005 250);
-  --primary: oklch(0.74 0.10 265);
-  --primary-foreground: oklch(0.18 0.04 275);
-  --secondary: oklch(0.3 0.03 275);
-  --secondary-foreground: oklch(0.96 0.005 250);
-  --muted: oklch(0.28 0.025 275);
-  --muted-foreground: oklch(0.72 0.018 260);
-  --accent: oklch(0.32 0.06 150);
-  --accent-foreground: oklch(0.88 0.07 145);
-  --destructive: oklch(0.7 0.16 27);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.66 0.10 265);
-  --chart-1: oklch(0.72 0.11 265);
-  --chart-2: oklch(0.75 0.13 145);
-  --chart-3: oklch(0.72 0.13 50);
-  --chart-4: oklch(0.7 0.14 320);
-  --chart-5: oklch(0.7 0.11 200);
-  --sidebar: oklch(0.2 0.03 275);
-  --sidebar-foreground: oklch(0.96 0.005 250);
-  --sidebar-primary: oklch(0.74 0.10 265);
-  --sidebar-primary-foreground: oklch(0.18 0.04 275);
-  --sidebar-accent: oklch(0.28 0.04 275);
-  --sidebar-accent-foreground: oklch(0.96 0.005 250);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.66 0.10 265);
+  --background: #131314;
+  --foreground: #e3e3e3;
+  --card: #1e1f20;
+  --card-foreground: #e3e3e3;
+  --popover: #282a2c;
+  --popover-foreground: #e3e3e3;
+  --surface-container: #1e1f20;
+  --primary: #a8c7fa;
+  --primary-foreground: #062e6f;
+  --secondary: #0842a0;
+  --secondary-foreground: #d3e3fd;
+  --muted: #282a2c;
+  --muted-foreground: #c4c7c5;
+  --accent: #333537;
+  --accent-foreground: #e3e3e3;
+  --destructive: #f2b8b5;
+  --destructive-foreground: #601410;
+  --border: #444746;
+  --input: #8e918f;
+  --ring: #a8c7fa;
+  --chart-1: #a8c7fa;
+  --chart-2: #6dd58c;
+  --chart-3: #ffb95c;
+  --chart-4: #d7aefb;
+  --chart-5: #78d9ec;
+  --sidebar: #1e1f20;
+  --sidebar-foreground: #e3e3e3;
+  --sidebar-primary: #a8c7fa;
+  --sidebar-primary-foreground: #062e6f;
+  --sidebar-accent: #0842a0;
+  --sidebar-accent-foreground: #d3e3fd;
+  --sidebar-border: #444746;
+  --sidebar-ring: #a8c7fa;
+}
+
+/* Height of the phone's bottom navigation bar, home indicator included.
+ * Anything pinned above it (FAB, sticky action bars) offsets by this; from
+ * `sm` up the bar is replaced by the side rail and the offset is zero. */
+:root {
+  --bottom-nav: calc(4rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 40rem) {
+  :root {
+    --bottom-nav: 0px;
+  }
 }
 
 @layer base {
@@ -128,7 +156,8 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1, "ss01" 1, "cv11" 1;
+    /* No grey flash on tap: the components draw their own pressed state. */
+    -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
   }
   code,

@@ -45,7 +45,7 @@ export function LandingHero() {
           href="#features"
           className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white/70 px-3 py-1 text-xs text-zinc-600 backdrop-blur transition-colors hover:border-zinc-300 hover:text-zinc-900"
         >
-          <span className="inline-block size-1.5 rounded-full bg-[oklch(0.55_0.10_265)]" />
+          <span className="inline-block size-1.5 rounded-full bg-[oklch(0.49_0.19_262)]" />
           Pozos · Grupos · Jugadores · Historial
           <ArrowRightIcon className="size-3" />
         </a>
@@ -65,14 +65,14 @@ export function LandingHero() {
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             to="/login"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-zinc-900 px-6 text-[14px] font-medium text-white transition hover:bg-zinc-800"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#0b57d0] px-6 text-[14px] font-medium text-white transition hover:bg-[#0a4fbd]"
           >
             Empezar ahora
             <ArrowRightIcon className="size-4" />
           </Link>
           <a
             href="#how"
-            className="inline-flex h-11 items-center justify-center rounded-full border border-zinc-200 bg-white px-6 text-[14px] font-medium text-zinc-900 transition hover:bg-zinc-50"
+            className="inline-flex h-11 items-center justify-center rounded-full border border-zinc-300 bg-white px-6 text-[14px] font-medium text-[#0b57d0] transition hover:bg-zinc-50"
           >
             Ver cómo funciona
           </a>
@@ -105,7 +105,7 @@ const STANDINGS = [
  */
 function FauxPozoPreview() {
   return (
-    <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-[0_30px_120px_-20px_oklch(0.55_0.10_265/0.22)]">
+    <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-[0_30px_120px_-20px_oklch(0.49_0.19_262/0.22)]">
       <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-6 sm:p-8">
         {/* Browser chrome */}
         <div className="mb-6 flex items-center justify-between border-b border-zinc-200 pb-4">
@@ -129,7 +129,7 @@ function FauxPozoPreview() {
             <span className="inline-block size-1.5 rounded-full bg-zinc-400" />
             Grupo · Club Sábado
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[oklch(0.97_0.02_265)] px-2.5 py-1 font-medium text-[oklch(0.42_0.10_265)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[oklch(0.97_0.02_265)] px-2.5 py-1 font-medium text-[oklch(0.4_0.17_262)]">
             Balanceado
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 font-medium text-zinc-500 ring-1 ring-zinc-200">
@@ -179,7 +179,7 @@ function FauxPozoPreview() {
                 <span
                   className={`w-12 text-right font-mono tabular-nums ${
                     p.dif.startsWith("+")
-                      ? "text-[oklch(0.5_0.10_265)]"
+                      ? "text-[oklch(0.49_0.19_262)]"
                       : "text-zinc-400"
                   }`}
                 >

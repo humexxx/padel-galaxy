@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Link, useNavigate } from "react-router"
 import {
-  ChevronsUpDownIcon,
   DownloadIcon,
   LogOutIcon,
   MonitorIcon,
@@ -27,8 +26,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/contexts/auth-context"
 import { useInstallMenuEntry } from "@/hooks/use-install-action"
-import type { NavItem } from "@/hooks/use-nav-items"
-import { cn } from "@/lib/utils"
 import { versionDetail, versionLabel } from "@/lib/version"
 
 function initialsFrom(name: string): string {
@@ -42,53 +39,21 @@ function initialsFrom(name: string): string {
   )
 }
 
-export function SiteHeader({ items }: { items: NavItem[] }) {
+/**
+ * Top app bar: brand and account. The destinations live in the bottom
+ * navigation bar on phones and in the side rail from `sm` up.
+ */
+export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <div className="flex h-16 items-center gap-2 pr-2 pl-4 sm:pr-4 sm:pl-6">
         <Link
           to="/pozos"
-          className="flex items-center gap-2 transition-opacity hover:opacity-80"
+          className="flex items-center gap-2 rounded-full transition-opacity outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="Ir a Pozos"
         >
           <BrandLogo />
         </Link>
-
-        {/* On phones the destinations live in the bottom tab bar; the header
-            keeps only brand and account, the way an iOS navigation bar does. */}
-        <nav
-          aria-label="Principal"
-          className="hidden items-center gap-1 text-sm sm:flex"
-        >
-          {items.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-md px-3 font-medium transition-colors",
-                item.active
-                  ? "text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              aria-current={item.active ? "page" : undefined}
-            >
-              {item.label}
-              {item.count !== undefined && (
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-0 text-[10px] font-semibold tabular-nums",
-                    item.active
-                      ? "bg-primary/10 text-primary"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {item.count}
-                </span>
-              )}
-            </Link>
-          ))}
-        </nav>
-
         <div className="ml-auto flex items-center gap-1">
           <InstallAppButton className="hidden sm:inline-flex" />
           <UserMenu />
@@ -132,29 +97,29 @@ function UserMenu() {
         render={
           <Button
             variant="ghost"
-            className="flex h-9 items-center gap-2 rounded-full px-1 pr-2 sm:pr-3"
+            className="size-12 p-0 sm:size-10"
             aria-label="Abrir menú de usuario"
           >
-            <Avatar className="size-7">
+            <Avatar className="size-8">
               <AvatarImage src={photoURL} alt={name} />
-              <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+              <AvatarFallback className="bg-primary text-xs font-medium text-primary-foreground">
+                {initials}
+              </AvatarFallback>
             </Avatar>
-            <span className="hidden text-sm font-medium sm:inline">{name}</span>
-            <ChevronsUpDownIcon className="hidden size-3.5 text-muted-foreground sm:inline" />
           </Button>
         }
       />
-      <DropdownMenuContent align="end" sideOffset={8} className="min-w-56 rounded-lg">
+      <DropdownMenuContent align="end" sideOffset={8} className="min-w-64">
         {/* Account header is purely visual — not a Menu.GroupLabel, because
             base-nova's GroupLabel must live inside a Menu.Group. A plain
             div is the right primitive for a non-interactive heading row. */}
-        <div className="flex items-center gap-2 px-1.5 py-1.5 text-left text-sm">
-          <Avatar className="size-8">
+        <div className="flex items-center gap-3 px-4 py-2 text-left text-sm">
+          <Avatar className="size-10">
             <AvatarImage src={photoURL} alt={name} />
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
           <div className="grid flex-1 leading-tight">
-            <span className="truncate font-semibold">{name}</span>
+            <span className="truncate font-medium">{name}</span>
             <span className="truncate text-xs text-muted-foreground">{email}</span>
           </div>
         </div>

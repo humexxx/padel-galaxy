@@ -216,9 +216,11 @@ function SettingsNav({
   return (
     <nav
       aria-label="Secciones de configuración"
-      className="flex shrink-0 overflow-x-auto md:flex-col"
+      // Chips that scroll sideways on a phone (bleeding to the screen edge so
+      // the cut-off one reads as "there's more"), a list of rows from `md`.
+      className="no-scrollbar -mx-4 flex shrink-0 overflow-x-auto px-4 sm:mx-0 sm:px-0 md:flex-col"
     >
-      <ul className="flex gap-1 md:flex-col">
+      <ul className="flex gap-2 md:flex-col md:gap-0.5">
         {SECTION_ITEMS.map((item) => {
           const Icon = item.icon
           const active = section === item.id
@@ -229,11 +231,11 @@ function SettingsNav({
                 onClick={() => onChange(item.id)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors",
-                  "md:w-full md:justify-start",
+                  "inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "md:h-12 md:w-full md:justify-start md:rounded-full md:border-transparent",
                   active
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                    ? "border-transparent bg-secondary text-secondary-foreground"
+                    : "border-input/50 text-muted-foreground hover:bg-foreground/8 hover:text-foreground",
                 )}
               >
                 <Icon className="size-4" />

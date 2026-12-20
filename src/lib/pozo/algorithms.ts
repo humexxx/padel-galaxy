@@ -1,4 +1,5 @@
 import { finalRoundIndex, teamsOf } from "./format"
+import { hashString, seededRandom } from "./hash"
 import { computePozoStandings, sortStandings } from "./standings"
 import type { Match, Pair, PairingAlgorithm, Player, Pozo } from "./types"
 
@@ -137,10 +138,15 @@ export function buildHistory(matches: Match[], players: Player[]): History {
   }
 }
 
+// Every draw in round planning comes from here. generateRound points it at
+// a PRNG seeded from the pozo's state, so two phones planning the same
+// round from the same results plan exactly the same one.
+let random: () => number = Math.random
+
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = Math.floor(random() * (i + 1))
     ;[a[i], a[j]] = [a[j], a[i]]
   }
   return a
@@ -641,6 +647,7 @@ export function computeTotalRounds(
  * four on court 2… Whoever doesn't fit on the courts rests.
  */
 function planFinalRound(pozo: Pozo): Combination[] {
+  // The order the table opens with (its tie-breaks are device-independent).
   const ranked = sortStandings(computePozoStandings(pozo), "games", pozo.matches)
   const { courts } = pozo.config
   const teams = teamsOf(pozo)
@@ -677,7 +684,68 @@ export function defaultMatchesPerTeam(teamCount: number, courts: number): number
   return Math.max(1, Math.floor((teamCount - 1) / 2))
 }
 
+/** JSON with object keys sorted, so equal values always give equal text
+ *  whatever order a document's fields came back in. */
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`
+  }
+  return JSON.stringify(value)
+}
+
+// Bump whenever planning changes, so phones on different app versions
+// never mistake each other's rounds for their own.
+const PLANNER_VERSION = 1
+
+/**
+ * What a round's plan depends on: the pozo, which round, the schedule it
+ * builds on and every result so far. Phones that agree on all of it plan
+ * the same round, with the same match ids, so if two of them advance at
+ * once their writes are identical and nothing entered on either is lost.
+ */
+function roundSeed(pozo: Pozo, roundIndex: number): string {
+  const results = pozo.matches.map((m) => `${m.id}:${m.gamesA ?? ""}-${m.gamesB ?? ""}`).join(",")
+  return [
+    PLANNER_VERSION,
+    pozo.id,
+    roundIndex,
+    pozo.scheduleId ?? "",
+    pozo.totalRounds,
+    pozo.players.map((p) => p.id).join(","),
+    stableStringify(pozo.teams ?? null),
+    stableStringify(pozo.config),
+    results,
+  ].join("|")
+}
+
 export function generateRound(pozo: Pozo, roundIndex: number): Match[] {
+  const seed = roundSeed(pozo, roundIndex)
+  random = seededRandom(seed)
+  try {
+    const tag = hashString(seed).slice(0, 8)
+    // The id also covers who plays, so the same id always means the same
+    // match — two different plans can never share one.
+    return planMatches(pozo, roundIndex).map((c, idx) => ({
+      id: `${tag}-r${roundIndex}c${idx + 1}-${hashString(
+        `${c.teamA.playerA},${c.teamA.playerB}|${c.teamB.playerA},${c.teamB.playerB}`,
+      ).slice(0, 6)}`,
+      round: roundIndex,
+      court: idx + 1,
+      teamA: c.teamA,
+      teamB: c.teamB,
+      gamesA: null,
+      gamesB: null,
+    }))
+  } finally {
+    random = Math.random
+  }
+}
+
+function planMatches(pozo: Pozo, roundIndex: number): Combination[] {
   const history = buildHistory(pozo.matches, pozo.players)
   const { courts, algorithm, allowRepeatPairs } = pozo.config
   const teams = teamsOf(pozo)
@@ -703,14 +771,5 @@ export function generateRound(pozo: Pozo, roundIndex: number): Match[] {
     if (slots < 4) return []
     combos = planRound(pozo.players, slots, history, algorithm, allowRepeatPairs)
   }
-
-  return combos.map((c, idx) => ({
-    id: crypto.randomUUID(),
-    round: roundIndex,
-    court: idx + 1,
-    teamA: c.teamA,
-    teamB: c.teamB,
-    gamesA: null,
-    gamesB: null,
-  }))
+  return combos
 }

@@ -1,3 +1,4 @@
+import { hashString } from "./hash"
 import type { Match, Pozo } from "./types"
 
 /**
@@ -45,16 +46,19 @@ function scheduleChanged(prev: Pozo, next: Pozo): boolean {
   )
 }
 
-/** `next` with a new schedule id, chained to `prev`'s, when its schedule
- *  differs from `prev`. Every write that changes `matches` must go through
- *  this, or the rules refuse it. */
-export function stampSchedule(
-  prev: Pozo,
-  next: Pozo,
-  newId: () => string = () => crypto.randomUUID(),
-): Pozo {
+/**
+ * `next` with a new schedule id, chained to `prev`'s, when its schedule
+ * differs from `prev`. Every write that changes `matches` must go through
+ * this, or the rules refuse it. The id is derived from the schedule, so
+ * two phones that planned the same round from the same base write the
+ * same id. The second write is still refused (its round clock differs),
+ * but the client sees its round is the stored one and stays quiet.
+ */
+export function stampSchedule(prev: Pozo, next: Pozo): Pozo {
   if (!scheduleChanged(prev, next)) return next
-  return { ...next, scheduleId: newId(), schedulePrev: prev.scheduleId ?? null }
+  const schedulePrev = prev.scheduleId ?? null
+  const scheduleId = hashString(`${schedulePrev ?? ""}|${JSON.stringify(next.matches.map(scheduleOf))}`)
+  return { ...next, scheduleId, schedulePrev }
 }
 
 /**
@@ -142,4 +146,64 @@ export function applyUpdate(
     }
   }
   return next
+}
+
+function samePair(a: { playerA: string; playerB: string }, b: { playerA: string; playerB: string }) {
+  return (
+    (a.playerA === b.playerA && a.playerB === b.playerB) ||
+    (a.playerA === b.playerB && a.playerB === b.playerA)
+  )
+}
+
+/**
+ * After this phone's round was refused because another phone advanced
+ * first: the results entered in the refused round sit in `scores` under
+ * match ids the stored schedule doesn't have. Each one moves to the stored
+ * round's match with the same two pairs (sides flipped if needed) when
+ * that match has no result yet; the rest can't be placed. Either way the
+ * orphan entry is removed.
+ */
+export function rescueOrphanScores(
+  stored: StoredPozo,
+  refused: Match[],
+  deleteField: DeleteSentinel,
+): { update: Record<string, unknown>; recovered: number; lost: number; differing: number } {
+  const scores = stored.scores ?? {}
+  const current = decodePozo(stored).matches
+  const byId = new Map(current.map((m) => [m.id, m]))
+  const update: Record<string, unknown> = {}
+  let recovered = 0
+  let lost = 0
+  let differing = 0
+  for (const orphan of refused) {
+    const same = byId.get(orphan.id)
+    if (same && samePair(same.teamA, orphan.teamA) && samePair(same.teamB, orphan.teamB)) continue
+    const s = scores[orphan.id]
+    if (!s || same) continue
+    update[`scores.${orphan.id}`] = deleteField
+    const target = current.find(
+      (m) =>
+        m.round === orphan.round &&
+        ((samePair(m.teamA, orphan.teamA) && samePair(m.teamB, orphan.teamB)) ||
+          (samePair(m.teamA, orphan.teamB) && samePair(m.teamB, orphan.teamA))),
+    )
+    if (!target) {
+      lost++
+      continue
+    }
+    const flipped = samePair(target.teamA, orphan.teamB)
+    const moved = flipped
+      ? { gamesA: s.gamesB, gamesB: s.gamesA }
+      : { gamesA: s.gamesA, gamesB: s.gamesB }
+    const taken = target.gamesA !== null || `scores.${target.id}` in update
+    if (taken) {
+      // Someone already entered this match: the same result is no loss.
+      if (target.gamesA === moved.gamesA && target.gamesB === moved.gamesB) recovered++
+      else differing++
+      continue
+    }
+    update[`scores.${target.id}`] = moved
+    recovered++
+  }
+  return { update, recovered, lost, differing }
 }

@@ -4,6 +4,20 @@ import type { Match, Player, PlayerStanding, Pozo } from "./types"
 const WIN_POINTS = 3
 const TIE_POINTS = 1
 
+// Ties go alphabetically, compared without accents or case and then by
+// player id — plain string comparison, not the device's collation, so the
+// table and the final round it seeds come out the same on every phone.
+function nameKey(name: string): string {
+  return name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+}
+
+function byName(a: PlayerStanding, b: PlayerStanding): number {
+  const ka = nameKey(a.player.name)
+  const kb = nameKey(b.player.name)
+  if (ka !== kb) return ka < kb ? -1 : 1
+  return a.player.id < b.player.id ? -1 : a.player.id > b.player.id ? 1 : 0
+}
+
 export type StandingsSort = "games" | "matchesWon" | "points"
 
 export const STANDINGS_SORT_LABELS: Record<StandingsSort, string> = {
@@ -171,7 +185,7 @@ export function headToHeadScore(
 
 function sortByGames(a: PlayerStanding, b: PlayerStanding): number {
   if (b.gamesWon !== a.gamesWon) return b.gamesWon - a.gamesWon
-  return a.player.name.localeCompare(b.player.name)
+  return byName(a, b)
 }
 
 /**
@@ -189,7 +203,7 @@ function sortByFootballStyle(
   const initial = [...standings].sort((a, b) => {
     if (b[primary] !== a[primary]) return b[primary] - a[primary]
     if (b.gamesDiff !== a.gamesDiff) return b.gamesDiff - a.gamesDiff
-    return a.player.name.localeCompare(b.player.name)
+    return byName(a, b)
   })
 
   // Group players tied on (primary, gamesDiff) — only there can H2H change order.
@@ -218,7 +232,7 @@ function sortByFootballStyle(
       const ha = h2h.get(a.player.id) ?? 0
       const hb = h2h.get(b.player.id) ?? 0
       if (hb !== ha) return hb - ha
-      return a.player.name.localeCompare(b.player.name)
+      return byName(a, b)
     })
   }
 

@@ -549,3 +549,15 @@ describe("finalRoundOrder / rankStandings", () => {
     ).toEqual([])
   })
 })
+
+describe("tie order", () => {
+  it("is the same whatever the device language: Spanish collation, then player id", () => {
+    const tied: Player[] = [
+      { id: "z", name: "beto" },
+      { id: "y", name: "Álvaro" },
+      { id: "x", name: "ana" },
+    ]
+    const rows = computeStandings(tied, [])
+    expect(sortStandings(rows, "games").map((r) => r.player.name)).toEqual(["Álvaro", "ana", "beto"])
+  })
+})

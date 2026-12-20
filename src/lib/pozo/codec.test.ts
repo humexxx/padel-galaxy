@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { applyUpdate, decodePozo, pozoUpdate, stampSchedule, type StoredPozo } from "./codec"
+import {
+  applyUpdate,
+  decodePozo,
+  pozoUpdate,
+  rescueOrphanScores,
+  stampSchedule,
+  type StoredPozo,
+} from "./codec"
 import { advanceRound, createPozo, recordMatchResult, startPozo } from "./factory"
 import type { Pozo } from "./types"
 
@@ -78,11 +85,13 @@ describe("pozoUpdate", () => {
   it("rewrites the schedule only when a round is added", () => {
     let prev = startedPozo()
     for (const m of prev.matches) prev = recordMatchResult(prev, m.id, 6, 2)
-    const next = stampSchedule(prev, advanceRound(prev, 2_000), () => "s2")
-    expect(next).toMatchObject({ scheduleId: "s2", schedulePrev: "s1" })
+    const next = stampSchedule(prev, advanceRound(prev, 2_000))
+    expect(next.schedulePrev).toBe("s1")
+    expect(next.scheduleId).toEqual(expect.any(String))
+    expect(next.scheduleId).not.toBe("s1")
     const update = pozoUpdate(prev, next, DELETE)!
     expect(update.matches).toBe(next.matches)
-    expect(update.scheduleId).toBe("s2")
+    expect(update.scheduleId).toBe(next.scheduleId)
     expect(update.schedulePrev).toBe("s1")
     expect(update.currentRound).toBe(1)
     expect(update.roundStartedAt).toBe(2_000)
@@ -138,12 +147,99 @@ describe("applyUpdate over a newer snapshot", () => {
   it("a pending round change doesn't bring back this phone's stale copy of a result", () => {
     let prev = startedPozo()
     for (const m of prev.matches) prev = recordMatchResult(prev, m.id, 6, 2)
-    const next = stampSchedule(prev, advanceRound(prev, 2_000), () => "s2")
+    const next = stampSchedule(prev, advanceRound(prev, 2_000))
     const pending = pozoUpdate(prev, next, DELETE)!
     // Meanwhile another phone corrected the first result.
     const snapshot = recordMatchResult(prev, prev.matches[0].id, 6, 4)
     const shown = applyUpdate(snapshot, pending, DELETE)
     expect(shown.matches.find((m) => m.id === prev.matches[0].id)).toMatchObject({ gamesA: 6, gamesB: 4 })
     expect(shown.currentRound).toBe(1)
+  })
+})
+
+describe("two phones advancing the same round", () => {
+  it("plan the same round, with the same ids and schedule id, so the second write changes nothing", () => {
+    let base = startedPozo()
+    for (const m of base.matches) base = recordMatchResult(base, m.id, 6, 3)
+    const phoneA = stampSchedule(base, advanceRound(base, 2_000))
+    const phoneB = stampSchedule(base, advanceRound(base, 2_500))
+    expect(phoneB.matches).toEqual(phoneA.matches)
+    expect(phoneB.scheduleId).toBe(phoneA.scheduleId)
+    // B's write lands on a document that already has A's round: the
+    // schedule is identical, which is what lets the rules accept it.
+    const fromB = pozoUpdate(base, phoneB, DELETE)!
+    expect(fromB.matches).toEqual(phoneA.matches)
+    expect(fromB.scheduleId).toBe(phoneA.scheduleId)
+  })
+
+  it("plan different rounds (and ids) when they disagree on a result", () => {
+    let base = startedPozo()
+    for (const m of base.matches) base = recordMatchResult(base, m.id, 6, 3)
+    const other = recordMatchResult(base, base.matches[0].id, 2, 6)
+    const a = advanceRound(base, 2_000).matches.filter((m) => m.round === 1)
+    const b = advanceRound(other, 2_000).matches.filter((m) => m.round === 1)
+    expect(a.map((m) => m.id)).not.toEqual(b.map((m) => m.id))
+  })
+})
+
+describe("rescueOrphanScores", () => {
+  const pair = (a: string, b: string) => ({ playerA: a, playerB: b })
+  const match = (id: string, teamA: [string, string], teamB: [string, string], round = 1) => ({
+    id, round, court: 1, teamA: pair(...teamA), teamB: pair(...teamB), gamesA: null, gamesB: null,
+  })
+
+  it("moves a result to the stored match with the same pairs, flipping sides if needed, and drops the orphan", () => {
+    const stored: StoredPozo = {
+      ...startedPozo(),
+      matches: [match("kept", ["p3", "p4"], ["p1", "p2"])],
+      scores: { refused1: { gamesA: 6, gamesB: 2 } },
+    }
+    const refused = [match("refused1", ["p2", "p1"], ["p4", "p3"])]
+    const { update, recovered, lost } = rescueOrphanScores(stored, refused, DELETE)
+    expect(update).toEqual({
+      "scores.refused1": DELETE,
+      "scores.kept": { gamesA: 2, gamesB: 6 },
+    })
+    expect([recovered, lost]).toEqual([1, 0])
+  })
+
+  it("separates a result whose pairing isn't in the stored round from one whose match already has another result", () => {
+    const stored: StoredPozo = {
+      ...startedPozo(),
+      matches: [match("kept", ["p1", "p2"], ["p3", "p4"])],
+      scores: {
+        kept: { gamesA: 1, gamesB: 6 },
+        r1: { gamesA: 6, gamesB: 0 },
+        r2: { gamesA: 4, gamesB: 6 },
+      },
+    }
+    const refused = [match("r1", ["p1", "p2"], ["p3", "p4"]), match("r2", ["p1", "p5"], ["p6", "p7"])]
+    const { update, recovered, lost, differing } = rescueOrphanScores(stored, refused, DELETE)
+    expect(differing).toBe(1)
+    expect(update).toEqual({ "scores.r1": DELETE, "scores.r2": DELETE })
+    expect([recovered, lost]).toEqual([0, 1])
+  })
+})
+
+describe("rescueOrphanScores edge cases", () => {
+  const pair = (a: string, b: string) => ({ playerA: a, playerB: b })
+  const match = (id: string, teamA: [string, string], teamB: [string, string], gamesA: number | null = null, gamesB: number | null = null) => ({
+    id, round: 1, court: 1, teamA: pair(...teamA), teamB: pair(...teamB), gamesA, gamesB,
+  })
+
+  it("counts the same result already entered by the other phone as recovered, not lost", () => {
+    const stored: StoredPozo = {
+      ...startedPozo(),
+      matches: [match("kept", ["p1", "p2"], ["p3", "p4"])],
+      scores: { kept: { gamesA: 6, gamesB: 2 }, refused: { gamesA: 2, gamesB: 6 } },
+    }
+    const { recovered, lost } = rescueOrphanScores(stored, [match("refused", ["p3", "p4"], ["p1", "p2"])], DELETE)
+    expect([recovered, lost]).toEqual([1, 0])
+  })
+
+  it("leaves alone a refused match that is also in the stored schedule", () => {
+    const shared = match("same", ["p1", "p2"], ["p3", "p4"])
+    const stored: StoredPozo = { ...startedPozo(), matches: [shared], scores: { same: { gamesA: 6, gamesB: 0 } } }
+    expect(rescueOrphanScores(stored, [shared], DELETE)).toEqual({ update: {}, recovered: 0, lost: 0, differing: 0 })
   })
 })

@@ -244,6 +244,25 @@ describe("/pozos/{id}", () => {
       )
     })
 
+    it("refuses a second phone's late copy of the same round when it would restart the round clock", async () => {
+      const round = [{ id: "abc-r0c1", round: 0, court: 1 }]
+      const change = { matches: round, scheduleId: "s1", schedulePrev: null, roundStartedAt: 1 }
+      await assertSucceeds(updateDoc(doc(owner(), "pozos/p1"), change))
+      await assertFails(updateDoc(doc(owner(), "pozos/p1"), { ...change, roundStartedAt: 5 }))
+      // The identical schedule alone is fine.
+      await assertSucceeds(updateDoc(doc(owner(), "pozos/p1"), { matches: round, scheduleId: "s1" }))
+    })
+
+    it("never moves a pozo backwards", async () => {
+      await assertSucceeds(
+        updateDoc(doc(owner(), "pozos/p1"), { status: "playing", startedAt: 10, currentRound: 2 }),
+      )
+      await assertFails(updateDoc(doc(owner(), "pozos/p1"), { status: "warmup" }))
+      await assertFails(updateDoc(doc(owner(), "pozos/p1"), { currentRound: 1 }))
+      await assertFails(updateDoc(doc(owner(), "pozos/p1"), { startedAt: 99 }))
+      await assertSucceeds(updateDoc(doc(owner(), "pozos/p1"), { status: "finished" }))
+    })
+
     it("doesn't let other writes reset the schedule id", async () => {
       await assertSucceeds(
         updateDoc(doc(owner(), "pozos/p1"), {

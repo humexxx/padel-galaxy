@@ -91,6 +91,23 @@ service cloud.firestore {
            && request.resource.data.get('schedulePrev', null) == before);
     }
 
+    // A pozo only moves forward: status never goes back (a delayed write
+    // from a phone that started or advanced late can't return it to the
+    // warmup), the round never goes down, the start time is set once, and
+    // the round clock only restarts with a new round or when play begins.
+    function progressMovesForward() {
+      let rank = {'draft': 0, 'warmup': 1, 'playing': 2, 'finished': 3};
+      let before = resource.data;
+      let after = request.resource.data;
+      return rank.get(after.get('status', 'draft'), 0) >= rank.get(before.get('status', 'draft'), 0)
+        && after.get('currentRound', 0) >= before.get('currentRound', 0)
+        && (before.get('startedAt', null) == null
+            || after.get('startedAt', null) == before.get('startedAt', null))
+        && (after.get('roundStartedAt', null) == before.get('roundStartedAt', null)
+            || after.get('currentRound', 0) != before.get('currentRound', 0)
+            || after.get('status', 'draft') != before.get('status', 'draft'));
+    }
+
     match /pozos/{pozoId} {
       // Three independent read paths — split into separate `allow read`
       // statements because Firestore's query-rule analyzer evaluates each
@@ -144,7 +161,8 @@ service cloud.firestore {
                     // the map (a whole-document save from an old app
                     // version) is refused instead of erasing them.
                     && (!('scores' in resource.data) || 'scores' in request.resource.data)
-                    && validScheduleChange();
+                    && validScheduleChange()
+                    && progressMovesForward();
       allow delete: if isOwner(resource.data.ownerId) || isAdmin();
     }
 

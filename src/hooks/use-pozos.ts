@@ -3,7 +3,9 @@ import { toast } from "sonner"
 
 import { useAuth } from "@/contexts/auth-context"
 import {
+  onLateRescue,
   savePozoChanges,
+  ScheduleConflictError,
   subscribeActivePozos,
   subscribeAllPozos,
   subscribeParticipantPozos,
@@ -103,6 +105,57 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
   return { pozos, hydrated }
 }
 
+function conflictDescription({
+  recovered,
+  lost,
+  differing,
+  unchecked,
+  reason,
+}: Pick<ScheduleConflictError, "recovered" | "lost" | "differing" | "unchecked" | "reason">): string {
+  if (reason === "unverified") {
+    return "Sin conexión no pudimos confirmarlo. Cuando vuelva la conexión vas a ver la ronda que quedó guardada; si cargaste resultados en esta, revisalos."
+  }
+  const parts = [
+    reason === "finished"
+      ? "Ahora ves los resultados finales."
+      : reason === "changed"
+        ? "Ahora ves el cronograma actual."
+        : "Ahora ves su ronda.",
+  ]
+  if (unchecked) {
+    parts.push("Sin conexión no pudimos revisar los resultados que cargaste en tu ronda: fijate que estén y cargá los que falten.")
+    return parts.join(" ")
+  }
+  if (recovered > 0) {
+    parts.push(
+      recovered === 1
+        ? "Pasamos 1 resultado que cargaste al mismo partido."
+        : `Pasamos ${recovered} resultados que cargaste a los mismos partidos.`,
+    )
+  }
+  if (differing > 0) {
+    parts.push(
+      differing === 1
+        ? "1 partido ya tenía otro resultado cargado desde el otro celular: revisá cuál es el correcto."
+        : `${differing} partidos ya tenían otro resultado cargado desde el otro celular: revisá cuáles son los correctos.`,
+    )
+  }
+  if (lost > 0 && reason === "finished") {
+    parts.push(
+      lost === 1
+        ? "1 resultado de la ronda que no se guardó quedó afuera del pozo cerrado."
+        : `${lost} resultados de la ronda que no se guardó quedaron afuera del pozo cerrado.`,
+    )
+  } else if (lost > 0) {
+    parts.push(
+      lost === 1
+        ? "1 resultado era de un partido que no está en su ronda: cargalo en el partido que corresponda."
+        : `${lost} resultados eran de partidos que no están en su ronda: cargalos en los partidos que correspondan.`,
+    )
+  }
+  return parts.join(" ")
+}
+
 export function usePozo(id: string | undefined) {
   const { user } = useAuth()
   const [pozo, setPozo] = React.useState<Pozo | null>(null)
@@ -141,6 +194,26 @@ export function usePozo(id: string | undefined) {
     return unsub
   }, [id, user])
 
+  // A rescue that had to wait for the connection reports when it's done.
+  React.useEffect(() => {
+    if (!id) return
+    const stop = onLateRescue((pozoId, result, wasUnverified) => {
+      if (pozoId !== id) return
+      if (result.recovered + result.lost + result.differing === 0) {
+        if (wasUnverified) toast.success("Ya se pudo confirmar la ronda: no se perdió nada")
+        return
+      }
+      toast.info("Revisamos los resultados de la ronda que no se guardó", {
+        description: conflictDescription({ ...result, unchecked: false, reason: "advanced" })
+          .replace(/^Ahora ves su ronda\. /, ""),
+        duration: 10_000,
+      })
+    })
+    return () => {
+      stop()
+    }
+  }, [id])
+
   // Dep-less callback: the ref makes `pozo` accessible without making the
   // function identity change every Firestore push. Stable identity also means
   // child components that depend on this callback (e.g. PozoView → MatchCard)
@@ -158,6 +231,23 @@ export function usePozo(id: string | undefined) {
     // in the meantime survives. Offline the write waits in the queue; a
     // rejection means the server refused it, which the user needs to know.
     savePozoChanges(latest, next).catch((err) => {
+      if (err instanceof ScheduleConflictError) {
+        if (err.silent) return
+        toast.warning(
+          err.reason === "finished"
+            ? "Otro celular cerró el pozo"
+            : err.reason === "unverified"
+              ? "No se pudo pasar de ronda"
+              : err.reason === "changed"
+                ? "El cronograma del pozo cambió"
+                : "Otro celular ya había pasado de ronda",
+          {
+            description: conflictDescription(err),
+            duration: 10_000,
+          },
+        )
+        return
+      }
       console.error("savePozoChanges failed:", err)
       toast.error("No se pudo guardar el cambio en el pozo")
     })

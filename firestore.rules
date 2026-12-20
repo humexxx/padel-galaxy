@@ -71,6 +71,26 @@ service cloud.firestore {
         );
     }
 
+    // Match results, one entry per match id (see src/lib/pozo/codec.ts).
+    // Capped like `matches` so the document can't be grown without bound.
+    function validScores(data) {
+      return !('scores' in data)
+        || (data.scores is map && data.scores.size() <= 400);
+    }
+
+    // A schedule (`matches`) change must name the stored schedule as the
+    // one it builds on and bring a new id; any other write keeps the id.
+    // A phone that advanced a round someone else already advanced is
+    // refused, and so is whatever it queued on top of that.
+    function validScheduleChange() {
+      let before = resource.data.get('scheduleId', null);
+      let after = request.resource.data.get('scheduleId', null);
+      return request.resource.data.matches == resource.data.matches
+        ? after == before
+        : (after is string && after.size() <= 64 && after != before
+           && request.resource.data.get('schedulePrev', null) == before);
+    }
+
     match /pozos/{pozoId} {
       // Three independent read paths — split into separate `allow read`
       // statements because Firestore's query-rule analyzer evaluates each
@@ -111,13 +131,20 @@ service cloud.firestore {
                     && request.resource.data.players is list
                     && request.resource.data.players.size() <= 64
                     && request.resource.data.matches is list
-                    && request.resource.data.matches.size() <= 400;
+                    && request.resource.data.matches.size() <= 400
+                    && validScores(request.resource.data);
       allow update: if (isOwner(resource.data.ownerId) || isAdmin())
                     && request.resource.data.ownerId == resource.data.ownerId
                     && request.resource.data.players is list
                     && request.resource.data.players.size() <= 64
                     && request.resource.data.matches is list
-                    && request.resource.data.matches.size() <= 400;
+                    && request.resource.data.matches.size() <= 400
+                    && validScores(request.resource.data)
+                    // Results are kept in `scores`; a write that would drop
+                    // the map (a whole-document save from an old app
+                    // version) is refused instead of erasing them.
+                    && (!('scores' in resource.data) || 'scores' in request.resource.data)
+                    && validScheduleChange();
       allow delete: if isOwner(resource.data.ownerId) || isAdmin();
     }
 

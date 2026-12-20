@@ -202,3 +202,92 @@ describe("<MatchCard /> auto-save", () => {
     expect(screen.getByText("6")).toBeVisible()
   })
 })
+
+describe("<MatchCard /> while someone is typing", () => {
+  it("doesn't let a result from another phone overwrite the input in focus", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    const { rerender } = render(
+      <MatchCard match={makeMatch()} playerById={playerById()} onSubmit={onSubmit} />,
+    )
+    const teamA = screen.getByLabelText(/Games equipo A/i)
+    await user.type(teamA, "5")
+
+    // A snapshot arrives with someone else's result mid-typing.
+    rerender(
+      <MatchCard
+        match={makeMatch({ gamesA: 2, gamesB: 6 })}
+        playerById={playerById()}
+        onSubmit={onSubmit}
+      />,
+    )
+    expect(teamA).toHaveValue(5)
+    expect(screen.getByLabelText(/Games equipo B/i)).toHaveValue(null)
+
+    // Once the user leaves the card, the newer result shows up.
+    await user.click(document.body)
+    expect(teamA).toHaveValue(2)
+    expect(screen.getByLabelText(/Games equipo B/i)).toHaveValue(6)
+  })
+
+  it("saves on leaving the card instead of waiting for the debounce", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<MatchCard match={makeMatch()} playerById={playerById()} onSubmit={onSubmit} />)
+    await user.type(screen.getByLabelText(/Games equipo A/i), "6")
+    await user.type(screen.getByLabelText(/Games equipo B/i), "4")
+    await user.click(document.body)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit).toHaveBeenCalledWith("m1", 6, 4)
+  })
+
+  it("keeps a half-typed score when the user taps elsewhere", async () => {
+    const user = userEvent.setup()
+    render(<MatchCard match={makeMatch()} playerById={playerById()} onSubmit={vi.fn()} />)
+    const teamA = screen.getByLabelText(/Games equipo A/i)
+    await user.type(teamA, "3")
+    await user.click(document.body)
+    expect(teamA).toHaveValue(3)
+  })
+})
+
+describe("<MatchCard /> same result from two phones", () => {
+  it("settles on Guardado when the typed score already arrived from another phone", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    const { rerender } = render(
+      <MatchCard match={makeMatch()} playerById={playerById()} onSubmit={onSubmit} />,
+    )
+    await user.type(screen.getByLabelText(/Games equipo A/i), "6")
+    await user.type(screen.getByLabelText(/Games equipo B/i), "3")
+    rerender(
+      <MatchCard match={makeMatch({ gamesA: 6, gamesB: 3 })} playerById={playerById()} onSubmit={onSubmit} />,
+    )
+    await waitFor(() => expect(activeSavingBadge()?.textContent).toMatch(/Guardado/))
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it("saves when the phone is locked mid-typing, and keeps protecting the input", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    const { rerender } = render(
+      <MatchCard match={makeMatch()} playerById={playerById()} onSubmit={onSubmit} />,
+    )
+    const teamA = screen.getByLabelText(/Games equipo A/i)
+    await user.type(teamA, "6")
+    await user.type(screen.getByLabelText(/Games equipo B/i), "2")
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })
+    document.dispatchEvent(new Event("visibilitychange"))
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
+    expect(onSubmit).toHaveBeenCalledWith("m1", 6, 2)
+
+    // Back in the app, the user starts changing the score again…
+    await user.clear(teamA)
+    await user.type(teamA, "7")
+    rerender(
+      <MatchCard match={makeMatch({ gamesA: 1, gamesB: 6 })} playerById={playerById()} onSubmit={onSubmit} />,
+    )
+    // …and a result from elsewhere doesn't replace it while unsaved.
+    expect(teamA).toHaveValue(7)
+  })
+})

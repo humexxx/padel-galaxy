@@ -9,6 +9,7 @@ import {
 
 import { db } from "@/lib/firebase"
 import { computeStandings, sortStandings, type StandingsSort } from "@/lib/pozo/standings"
+import { decodePozo, type StoredPozo } from "@/lib/pozo/codec"
 import type { PlayerStanding, Pozo } from "@/lib/pozo/types"
 
 export type CalendarPeriod = "month" | "quarter" | "semester" | "year"
@@ -88,7 +89,7 @@ export function subscribeGroupPozos(
   )
   return onSnapshot(
     q,
-    (snap) => onData(snap.docs.map((d) => d.data() as Pozo)),
+    (snap) => onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo))),
     onError,
   )
 }
@@ -128,7 +129,7 @@ export function subscribeParticipantGroupPozos(
     q,
     (snap) => {
       const filtered = snap.docs
-        .map((d) => d.data() as Pozo)
+        .map((d) => decodePozo(d.data() as StoredPozo))
         .filter((p) => p.groupId === groupId)
         .reverse()
       onData(filtered)

@@ -1,22 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const setDoc = vi.fn().mockResolvedValue(undefined)
+const updateDoc = vi.fn().mockResolvedValue(undefined)
 
 vi.mock("firebase/firestore", () => ({
   collection: vi.fn(),
   deleteDoc: vi.fn(),
+  deleteField: () => "DELETE",
   doc: vi.fn(() => ({ id: "ref" })),
   onSnapshot: vi.fn(),
   orderBy: vi.fn(),
   query: vi.fn(),
+  runTransaction: vi.fn(),
   setDoc: (...args: unknown[]) => setDoc(...args),
-  updateDoc: vi.fn(),
+  updateDoc: (...args: unknown[]) => updateDoc(...args),
   where: vi.fn(),
 }))
 
 vi.mock("@/lib/firebase", () => ({ db: {} }))
 
-import { savePozo } from "./storage"
+import { savePozo, savePozoChanges } from "./storage"
 import { createPozo, DEFAULT_CONFIG } from "./pozo/factory"
 import type { Pozo } from "./pozo/types"
 
@@ -44,6 +47,7 @@ function writtenDoc(): Record<string, unknown> {
 
 beforeEach(() => {
   setDoc.mockClear()
+  updateDoc.mockClear()
 })
 
 describe("savePozo", () => {
@@ -73,5 +77,27 @@ describe("savePozo", () => {
     expect(written.currentRound).toBe(0)
     expect("startedAt" in written).toBe(true)
     expect(written.startedAt).toBeNull()
+  })
+})
+
+describe("savePozoChanges", () => {
+  it("writes a result as a field update, never the whole document", async () => {
+    const prev = makePozo()
+    const next = { ...prev, name: "Otro nombre" }
+    await savePozoChanges(prev, next)
+    expect(setDoc).not.toHaveBeenCalled()
+    expect(updateDoc).toHaveBeenCalledWith({ id: "ref" }, { name: "Otro nombre" })
+  })
+
+  it("clears a group with a field delete", async () => {
+    const prev = makePozo()
+    await savePozoChanges(prev, { ...prev, groupId: undefined })
+    expect(updateDoc.mock.calls[0][1]).toEqual({ groupId: "DELETE" })
+  })
+
+  it("doesn't write when nothing changed", async () => {
+    const prev = makePozo()
+    await savePozoChanges(prev, { ...prev })
+    expect(updateDoc).not.toHaveBeenCalled()
   })
 })

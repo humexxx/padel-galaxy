@@ -69,6 +69,7 @@ import {
 } from "@/lib/pozo/standings"
 import type { Match, Pozo } from "@/lib/pozo/types"
 import { syncGroupParticipants } from "@/lib/groups"
+import { fillMissingScores } from "@/lib/storage"
 import { normalizeName } from "@/lib/players"
 import { cn } from "@/lib/utils"
 
@@ -188,16 +189,14 @@ export function PozoView({ pozo, onUpdate }: Props) {
    * Firestore gets a single write.
    */
   function fillRoundRandomly() {
-    onUpdate((p) => {
-      let next = p
-      for (const m of getCurrentMatches(p)) {
-        if (m.gamesA !== null && m.gamesB !== null) continue
-        const a = Math.floor(Math.random() * 8)
-        let b = Math.floor(Math.random() * 8)
-        if (a === b) b = (b + 1) % 8
-        next = recordMatchResult(next, m.id, a, b)
-      }
-      return next
+    fillMissingScores(pozo.id, pozo.currentRound, () => {
+      const a = Math.floor(Math.random() * 8)
+      let b = Math.floor(Math.random() * 8)
+      if (a === b) b = (b + 1) % 8
+      return [a, b]
+    }).catch((err) => {
+      console.error("fillMissingScores failed:", err)
+      toast.error("No se pudieron cargar los resultados. Revisá la conexión.")
     })
   }
 

@@ -3,13 +3,14 @@ import { toast } from "sonner"
 
 import { useAuth } from "@/contexts/auth-context"
 import {
-  savePozo,
+  savePozoChanges,
   subscribeActivePozos,
   subscribeAllPozos,
   subscribeParticipantPozos,
   subscribePozo,
   subscribeUserPozos,
 } from "@/lib/storage"
+import { stampSchedule } from "@/lib/pozo/codec"
 import type { Pozo } from "@/lib/pozo/types"
 
 /**
@@ -147,12 +148,17 @@ export function usePozo(id: string | undefined) {
   const update = React.useCallback((updater: (current: Pozo) => Pozo) => {
     const latest = pozoRef.current
     if (!latest) return
-    const next = updater(latest)
+    const next = stampSchedule(latest, updater(latest))
+    if (next === latest) return
     pozoRef.current = next
-    // Offline the write just waits in the queue; a rejection means the
-    // server refused it (permissions), which the user needs to know.
-    savePozo(next).catch((err) => {
-      console.error("savePozo failed:", err)
+    // Shown right away rather than on Firestore's echo, so a score card
+    // that just flushed its input re-renders with that same value.
+    setPozo(next)
+    // Only the changed fields are written, so a result another phone saved
+    // in the meantime survives. Offline the write waits in the queue; a
+    // rejection means the server refused it, which the user needs to know.
+    savePozoChanges(latest, next).catch((err) => {
+      console.error("savePozoChanges failed:", err)
       toast.error("No se pudo guardar el cambio en el pozo")
     })
   }, [])

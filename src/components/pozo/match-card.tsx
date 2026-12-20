@@ -48,12 +48,31 @@ function MatchCardImpl({ match, playerById, onSubmit, readOnly, title }: Props) 
   const [saveState, setSaveState] = React.useState<SaveState>("idle")
   const fadeRef = React.useRef<number | null>(null)
   const isFirstSyncRef = React.useRef(true)
+  // True while one of this card's inputs has focus. Results arriving from
+  // outside then wait until the user leaves the card, instead of replacing
+  // what they are in the middle of typing.
+  const [editing, setEditing] = React.useState(false)
 
   // Sync local state when the match updates from outside (Firestore
   // subscription, admin auto-fill, another device, etc.). Skip the very
   // first run (initial mount) so we don't flash "Guardado" for data that
   // was already there before the user opened the round.
+  //
+  // `syncedRef` is the result last copied into (or saved from) the inputs.
+  // Coming back from editing only re-syncs if the match changed meanwhile,
+  // so a half-typed score (one side filled) isn't wiped just because the
+  // user tapped elsewhere.
+  const syncedRef = React.useRef({ a: match.gamesA, b: match.gamesB })
   React.useEffect(() => {
+    const synced = syncedRef.current
+    // Hold results from outside only while there's typing of our own that
+    // isn't saved yet; a focused card that's up to date still updates.
+    const dirty = parseScore(gamesA) !== synced.a || parseScore(gamesB) !== synced.b
+    if (editing && dirty) return
+    if (!isFirstSyncRef.current && synced.a === match.gamesA && synced.b === match.gamesB) {
+      return
+    }
+    syncedRef.current = { a: match.gamesA, b: match.gamesB }
     setGamesA(match.gamesA?.toString() ?? "")
     setGamesB(match.gamesB?.toString() ?? "")
     if (isFirstSyncRef.current) {
@@ -67,7 +86,7 @@ function MatchCardImpl({ match, playerById, onSubmit, readOnly, title }: Props) 
       if (fadeRef.current) window.clearTimeout(fadeRef.current)
       fadeRef.current = window.setTimeout(() => setSaveState("idle"), SAVED_FADE_MS)
     }
-  }, [match.gamesA, match.gamesB])
+  }, [match.gamesA, match.gamesB, editing, gamesA, gamesB])
 
   const teamAWon =
     match.gamesA !== null && match.gamesB !== null && match.gamesA > match.gamesB
@@ -92,8 +111,10 @@ function MatchCardImpl({ match, playerById, onSubmit, readOnly, title }: Props) 
       const a = parseScore(gamesA)
       const b = parseScore(gamesB)
       if (a === null || b === null) return
-      if (a === match.gamesA && b === match.gamesB) return
-      onSubmit(match.id, a, b)
+      // Already stored — possibly someone else entered the same result
+      // while this was being typed. Nothing to write, but it is saved.
+      if (a !== match.gamesA || b !== match.gamesB) onSubmit(match.id, a, b)
+      syncedRef.current = { a, b }
       setSaveState("saved")
       if (fadeRef.current) window.clearTimeout(fadeRef.current)
       fadeRef.current = window.setTimeout(() => setSaveState("idle"), SAVED_FADE_MS)
@@ -116,6 +137,36 @@ function MatchCardImpl({ match, playerById, onSubmit, readOnly, title }: Props) 
       saveRef.current()
     }, SAVE_DEBOUNCE_MS)
   }
+
+  function flushPendingSave() {
+    if (debounceRef.current) {
+      window.clearTimeout(debounceRef.current)
+      debounceRef.current = null
+      saveRef.current()
+    }
+  }
+
+  // Leaving the card saves what was typed right away, so the external sync
+  // that resumes on blur finds the same value and leaves it alone.
+  function handleBlur(e: React.FocusEvent<HTMLDivElement>) {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+    flushPendingSave()
+    setEditing(false)
+  }
+
+  // A phone locked or switched to another app mid-typing may never blur
+  // the input; save what's there. Once saved the card is no longer
+  // holding anything back, and the input keeps its focus for when the
+  // user returns.
+  React.useEffect(() => {
+    if (!editing) return
+    function onHide() {
+      if (document.visibilityState !== "hidden") return
+      flushPendingSave()
+    }
+    document.addEventListener("visibilitychange", onHide)
+    return () => document.removeEventListener("visibilitychange", onHide)
+  })
 
   // Flush on unmount: if the user clicked "Siguiente ronda" mid-typing, the
   // last edit still gets persisted before the card disappears.
@@ -145,7 +196,11 @@ function MatchCardImpl({ match, playerById, onSubmit, readOnly, title }: Props) 
           <SaveBadge state={saveState} />
         </CardAction>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent
+        className="space-y-3"
+        onFocus={readOnly ? undefined : () => setEditing(true)}
+        onBlur={readOnly ? undefined : handleBlur}
+      >
         <TeamRow
           highlight={teamAWon}
           dimmed={teamBWon}

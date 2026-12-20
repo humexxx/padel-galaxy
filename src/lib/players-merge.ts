@@ -1,7 +1,8 @@
-import { collection, doc, getDocs, writeBatch } from "firebase/firestore"
+import { collection, deleteField, doc, getDocs, writeBatch } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
 import type { PlayerRecord } from "@/lib/players"
+import { decodePozo, pozoUpdate, stampSchedule, type StoredPozo } from "@/lib/pozo/codec"
 import type { Pozo } from "@/lib/pozo/types"
 
 /**
@@ -86,15 +87,19 @@ export async function mergePlayers(
   }
 
   const snap = await getDocs(collection(db, "pozos"))
-  const affected: Pozo[] = []
+  const affected: { before: Pozo; after: Pozo }[] = []
   snap.forEach((d) => {
-    const merged = mergePlayerInPozo(d.data() as Pozo, source, target)
-    if (merged) affected.push(merged)
+    const before = decodePozo(d.data() as StoredPozo)
+    const merged = mergePlayerInPozo(before, source, target)
+    if (merged) affected.push({ before, after: stampSchedule(before, merged) })
   })
 
+  // Only the fields the merge changed: a pozo being played keeps the
+  // results phones save while this runs.
   const batch = writeBatch(db)
-  for (const pozo of affected) {
-    batch.set(doc(db, "pozos", pozo.id), pozo)
+  for (const { before, after } of affected) {
+    const update = pozoUpdate(before, after, deleteField())
+    if (update) batch.update(doc(db, "pozos", after.id), update)
   }
   const patch: Record<string, unknown> = { updatedAt: Date.now() }
   if (!target.linkedUid && source.linkedUid) patch.linkedUid = source.linkedUid

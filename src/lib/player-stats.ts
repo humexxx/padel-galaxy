@@ -13,6 +13,7 @@ import {
   rankStandings,
   type StandingsSort,
 } from "@/lib/pozo/standings"
+import { decodePozo, type StoredPozo } from "@/lib/pozo/codec"
 import type { PlayerStanding, Pozo } from "@/lib/pozo/types"
 
 /** A single data point in a player's history — one finished pozo. */
@@ -75,7 +76,7 @@ export function subscribePlayerPozos(
     const q = query(collection(db, COLLECTION), where("status", "==", "finished"))
     return onSnapshot(
       q,
-      (snap) => onData(keep(snap.docs.map((d) => d.data() as Pozo))),
+      (snap) => onData(keep(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))),
       onError,
     )
   }
@@ -98,7 +99,7 @@ export function subscribePlayerPozos(
   const unsubOwned = onSnapshot(
     query(collection(db, COLLECTION), where("ownerId", "==", viewer.uid)),
     (snap) => {
-      owned = snap.docs.map((d) => d.data() as Pozo)
+      owned = snap.docs.map((d) => decodePozo(d.data() as StoredPozo))
       ownedReady = true
       flush()
     },
@@ -114,7 +115,7 @@ export function subscribePlayerPozos(
       where("linkedUids", "array-contains", viewer.uid),
     ),
     (snap) => {
-      participant = snap.docs.map((d) => d.data() as Pozo)
+      participant = snap.docs.map((d) => decodePozo(d.data() as StoredPozo))
       participantReady = true
       flush()
     },

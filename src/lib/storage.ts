@@ -1,10 +1,12 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -12,9 +14,11 @@ import {
 } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
+import { applyUpdate, decodePozo, pozoUpdate, type StoredPozo } from "@/lib/pozo/codec"
 import type { Pozo } from "@/lib/pozo/types"
 
 const COLLECTION = "pozos"
+const DELETE = deleteField()
 
 function pozoDoc(id: string) {
   return doc(db, COLLECTION, id)
@@ -33,7 +37,7 @@ export function subscribeUserPozos(
   return onSnapshot(
     q,
     (snap) => {
-      onData(snap.docs.map((d) => d.data() as Pozo))
+      onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))
     },
     onError,
   )
@@ -57,7 +61,7 @@ export function subscribeParticipantPozos(
   return onSnapshot(
     q,
     (snap) => {
-      onData(snap.docs.map((d) => d.data() as Pozo))
+      onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))
     },
     onError,
   )
@@ -78,7 +82,7 @@ export function subscribeAllPozos(
   return onSnapshot(
     q,
     (snap) => {
-      onData(snap.docs.map((d) => d.data() as Pozo))
+      onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))
     },
     onError,
   )
@@ -99,10 +103,26 @@ export function subscribeActivePozos(
   return onSnapshot(
     q,
     (snap) => {
-      onData(snap.docs.map((d) => d.data() as Pozo))
+      onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))
     },
     onError,
   )
+}
+
+/**
+ * This phone's writes to each pozo that the server hasn't acknowledged
+ * yet. A snapshot can be emitted before the latest of them was applied
+ * locally; laying them over it (they are idempotent field sets) keeps the
+ * screen from flicking back to an older state in between.
+ */
+const pendingWrites = new Map<string, Set<Record<string, unknown>>>()
+
+function withPending(pozo: Pozo): Pozo {
+  const pending = pendingWrites.get(pozo.id)
+  if (!pending || pending.size === 0) return pozo
+  let next = pozo
+  for (const update of pending) next = applyUpdate(next, update, DELETE)
+  return next
 }
 
 export function subscribePozo(
@@ -113,7 +133,7 @@ export function subscribePozo(
   return onSnapshot(
     pozoDoc(id),
     (snap) => {
-      onData(snap.exists() ? (snap.data() as Pozo) : null)
+      onData(snap.exists() ? withPending(decodePozo(snap.data() as StoredPozo)) : null)
     },
     onError,
   )
@@ -141,8 +161,49 @@ function stripUndefined<T extends object>(value: T): T {
   return out as T
 }
 
+/** Writes a whole pozo: creating one. A pozo being played is saved with
+ *  `savePozoChanges`, which never overwrites another device's results. */
 export async function savePozo(pozo: Pozo): Promise<void> {
   await setDoc(pozoDoc(pozo.id), stripUndefined(pozo))
+}
+
+/** Writes only what changed between two versions of a pozo (see
+ *  `pozoUpdate`). Resolves without writing when nothing changed. */
+export async function savePozoChanges(prev: Pozo, next: Pozo): Promise<void> {
+  const update = pozoUpdate(prev, next, DELETE)
+  if (!update) return
+  const pending = pendingWrites.get(next.id) ?? new Set()
+  pendingWrites.set(next.id, pending)
+  pending.add(update)
+  try {
+    await updateDoc(pozoDoc(next.id), update)
+  } finally {
+    pending.delete(update)
+  }
+}
+
+/**
+ * Admin shortcut: random results for the round's matches that still have
+ * none — on the server, not just on this screen, so a score another phone
+ * saved a moment ago is never replaced. Needs a connection (transaction).
+ */
+export async function fillMissingScores(
+  pozoId: string,
+  round: number,
+  score: () => [number, number],
+): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(pozoDoc(pozoId))
+    if (!snap.exists()) return
+    const pozo = decodePozo(snap.data() as StoredPozo)
+    const update: Record<string, unknown> = {}
+    for (const m of pozo.matches) {
+      if (m.round !== round || (m.gamesA !== null && m.gamesB !== null)) continue
+      const [gamesA, gamesB] = score()
+      update[`scores.${m.id}`] = { gamesA, gamesB }
+    }
+    if (Object.keys(update).length > 0) tx.update(pozoDoc(pozoId), update)
+  })
 }
 
 export async function patchPozo(id: string, patch: Partial<Pozo>): Promise<void> {

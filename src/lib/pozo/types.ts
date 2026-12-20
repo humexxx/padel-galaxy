@@ -92,6 +92,15 @@ export type Pozo = {
    * timer.
    */
   roundStartedAt?: number | null
+  /**
+   * A fresh random id for every version of the schedule (`matches`), and
+   * the id of the version it was built on. The rules only accept a
+   * schedule change whose `schedulePrev` is the stored `scheduleId`, so a
+   * phone that advanced a round someone else already advanced is refused —
+   * and so is anything it queued on top of that. Absent on older pozos.
+   */
+  scheduleId?: string
+  schedulePrev?: string | null
 }
 
 export type PlayerStanding = {

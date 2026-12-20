@@ -188,6 +188,79 @@ describe("/pozos/{id}", () => {
       await assertSucceeds(updateDoc(doc(admin(), "pozos/p1"), { name: "Admin set" }))
       await assertFails(updateDoc(doc(admin(), "pozos/p1"), { ownerId: OTHER }))
     })
+
+    it("lets the owner record one result as its own field", async () => {
+      await assertSucceeds(
+        updateDoc(doc(owner(), "pozos/p1"), { "scores.m1": { gamesA: 6, gamesB: 3 } }),
+      )
+    })
+
+    it("rejects a scores field that isn't a map", async () => {
+      await assertFails(updateDoc(doc(owner(), "pozos/p1"), { scores: "6-3" }))
+    })
+
+    it("caps how many results a pozo can hold", async () => {
+      const scores = Object.fromEntries(
+        Array.from({ length: 401 }, (_, i) => [`m${i}`, { gamesA: 1, gamesB: 0 }]),
+      )
+      await assertFails(updateDoc(doc(owner(), "pozos/p1"), { scores }))
+    })
+
+    it("refuses a write that drops the results map (an old app's whole-document save)", async () => {
+      await assertSucceeds(
+        updateDoc(doc(owner(), "pozos/p1"), { "scores.m1": { gamesA: 6, gamesB: 3 } }),
+      )
+      await assertFails(setDoc(doc(owner(), "pozos/p1"), { ...pozo }))
+    })
+
+    it("accepts a schedule change only on top of the stored schedule", async () => {
+      const round = [{ id: "m9", round: 0, court: 1 }]
+      await assertFails(updateDoc(doc(owner(), "pozos/p1"), { matches: round }))
+      await assertSucceeds(
+        updateDoc(doc(owner(), "pozos/p1"), { matches: round, scheduleId: "s1", schedulePrev: null }),
+      )
+      // A second phone that advanced from the same base...
+      await assertFails(
+        updateDoc(doc(owner(), "pozos/p1"), {
+          matches: [{ id: "m8", round: 0, court: 1 }],
+          scheduleId: "s1b",
+          schedulePrev: null,
+        }),
+      )
+      // ...and what it queued on top of its refused write.
+      await assertFails(
+        updateDoc(doc(owner(), "pozos/p1"), {
+          matches: [{ id: "m8", round: 0, court: 1 }, { id: "m7", round: 1, court: 1 }],
+          scheduleId: "s2b",
+          schedulePrev: "s1b",
+        }),
+      )
+      await assertSucceeds(
+        updateDoc(doc(owner(), "pozos/p1"), {
+          matches: [...round, { id: "m10", round: 1, court: 1 }],
+          scheduleId: "s2",
+          schedulePrev: "s1",
+        }),
+      )
+    })
+
+    it("doesn't let other writes reset the schedule id", async () => {
+      await assertSucceeds(
+        updateDoc(doc(owner(), "pozos/p1"), {
+          matches: [{ id: "m9", round: 0, court: 1 }],
+          scheduleId: "s1",
+          schedulePrev: null,
+        }),
+      )
+      await assertFails(updateDoc(doc(owner(), "pozos/p1"), { scheduleId: "x" }))
+      await assertSucceeds(updateDoc(doc(owner(), "pozos/p1"), { name: "Sigue igual" }))
+    })
+
+    it("still denies results from someone who can't edit the pozo", async () => {
+      await assertFails(
+        updateDoc(doc(other(), "pozos/p1"), { "scores.m1": { gamesA: 6, gamesB: 0 } }),
+      )
+    })
   })
 
   describe("delete", () => {

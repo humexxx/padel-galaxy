@@ -246,7 +246,7 @@ describe("/pozos/{id}", () => {
 
     it("refuses a second phone's late copy of the same round when it would restart the round clock", async () => {
       const round = [{ id: "abc-r0c1", round: 0, court: 1 }]
-      const change = { matches: round, scheduleId: "s1", schedulePrev: null, roundStartedAt: 1 }
+      const change = { matches: round, scheduleId: "s1", schedulePrev: null, currentRound: 1, roundStartedAt: 1 }
       await assertSucceeds(updateDoc(doc(owner(), "pozos/p1"), change))
       await assertFails(updateDoc(doc(owner(), "pozos/p1"), { ...change, roundStartedAt: 5 }))
       // The identical schedule alone is fine.

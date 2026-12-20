@@ -70,6 +70,7 @@ import {
 import type { Match, Pozo } from "@/lib/pozo/types"
 import { syncGroupParticipants } from "@/lib/groups"
 import { normalizeName } from "@/lib/players"
+import { cn } from "@/lib/utils"
 
 type UpdaterFn = (current: Pozo) => Pozo
 
@@ -336,14 +337,21 @@ export function PozoView({ pozo, onUpdate }: Props) {
               ))}
             </div>
           )}
-          {isViewingCurrent && canEdit && isAdmin && !roundComplete && (
+          {/* Kept mounted once the round is complete (just disabled and
+              hidden): unmounting it shortened the page right as the last
+              score saved, often with the keyboard still up, which is the
+              moment iOS mis-places the bottom bars. */}
+          {isViewingCurrent && canEdit && isAdmin && (
             <Button
               type="button"
               size="sm"
               variant="ghost"
               onClick={fillRoundRandomly}
+              disabled={roundComplete}
+              aria-hidden={roundComplete || undefined}
+              tabIndex={roundComplete ? -1 : undefined}
               title="Cargar scores al azar en los partidos sin resultado (admin)"
-              className="w-full sm:w-auto"
+              className={cn("w-full sm:w-auto", roundComplete && "invisible")}
             >
               <WandSparklesIcon className="size-4" />
               Resultados al azar
@@ -351,11 +359,15 @@ export function PozoView({ pozo, onUpdate }: Props) {
           )}
           {isViewingCurrent && canEdit && (
             <ActionBar>
-              {!roundComplete && pozo.status === "playing" && (
-                <p className="text-center text-xs text-muted-foreground sm:mr-auto">
-                  {pendingResults === 1
-                    ? "Falta 1 resultado para avanzar"
-                    : `Faltan ${pendingResults} resultados para avanzar`}
+              {pozo.status === "playing" && (
+                // Always rendered so the bar keeps its height when the
+                // round completes.
+                <p className="text-center text-xs text-muted-foreground sm:mr-auto" aria-live="polite">
+                  {roundComplete
+                    ? "Ronda completa"
+                    : pendingResults === 1
+                      ? "Falta 1 resultado para avanzar"
+                      : `Faltan ${pendingResults} resultados para avanzar`}
                 </p>
               )}
               {!isLastRound ? (

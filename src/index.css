@@ -147,6 +147,27 @@
   }
 }
 
+/* Phones, while a field has the keyboard (see src/lib/keyboard.ts): nothing
+ * stays pinned to the bottom edge, because iOS can strand pinned bars
+ * mid-screen when the keyboard closes. The navigation bar and FAB step
+ * aside and the action bar returns to the flow, right under the cards. */
+@media (max-width: 39.99rem) {
+  html[data-keyboard="open"] {
+    --bottom-nav: 0px;
+  }
+  html[data-keyboard="open"] [data-slot="bottom-nav"],
+  html[data-keyboard="open"] [data-slot="fab"] {
+    display: none;
+  }
+  html[data-keyboard="open"] [data-slot="action-bar"] {
+    position: static;
+  }
+  /* Focus scrolling keeps a field clear of the bars at the bottom. */
+  html {
+    scroll-padding-bottom: calc(var(--bottom-nav) + 7rem);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Outlet, useLocation } from "react-router"
 
 import { InstallAppBanner } from "@/components/install-app"
@@ -8,10 +9,12 @@ import { SiteHeader } from "@/components/site-header"
 import { StarsBackground } from "@/components/stars-background"
 import { VerifyEmailBanner } from "@/components/verify-email-banner"
 import { useNavItems } from "@/hooks/use-nav-items"
+import { watchKeyboard } from "@/lib/keyboard"
 
 export function AppLayout() {
   const location = useLocation()
   const items = useNavItems()
+  React.useEffect(() => watchKeyboard(), [])
   return (
     <StarsBackground className="flex min-h-svh flex-col">
       <SiteHeader />

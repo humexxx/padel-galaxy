@@ -14,6 +14,8 @@ import { Splash } from "@/components/splash"
 // lazy ones: its bars paint at once, while the page's own code is in flight.
 import { AppLayout } from "@/routes/app-layout"
 
+const loaders = new Map<React.ReactNode, () => Promise<unknown>>()
+
 /**
  * A page whose code loads when its route opens. Not with React.lazy: once a
  * Suspense fallback is up, React keeps it for at least 300 ms, and the code
@@ -58,7 +60,9 @@ function lazyPage<Name extends string>(
     return Page ? <Page /> : fallback
   }
 
-  return <LazyPage />
+  const page = <LazyPage />
+  loaders.set(page, load)
+  return page
 }
 
 const landing = lazyPage(() => import("@/routes/landing"), "LandingPage", <Splash />)
@@ -137,3 +141,10 @@ export const router = createBrowserRouter([
   },
   { path: "*", element: notFound, errorElement: <RouteError /> },
 ])
+
+// The page of this address, before knowing who is signed in: that takes a trip
+// to the server, and the code can travel meanwhile. If it fails, the page
+// itself asks again and shows the error.
+for (const { route } of router.state.matches) {
+  void loaders.get(route.element)?.().catch(() => {})
+}

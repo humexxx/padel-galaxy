@@ -13,6 +13,7 @@ import {
 } from "firebase/auth"
 
 import { auth } from "@/lib/firebase"
+import { googleNeedsWarmUp, warmUpGoogle } from "@/lib/google-popup"
 import { findInvite } from "@/lib/admin-invites"
 import { findInvitedPlayer } from "@/lib/invites"
 import { getAppSettings } from "@/lib/settings"
@@ -45,6 +46,8 @@ export type AuthState = {
    * on `loading` or they flash "Acceso restringido".
    */
   roleLoading: boolean
+  /** The window for Google would be blocked if it opened now. */
+  googleLoading: boolean
   signInWithEmail: (email: string, password: string) => Promise<void>
   signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<void>
   signInWithGoogle: () => Promise<void>
@@ -64,7 +67,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // uid whose profile snapshot has arrived; compared against the current
   // user so a stale value can't count for the next account.
   const [profileLoadedFor, setProfileLoadedFor] = React.useState<string | null>(null)
+  // Offline the token can't be renewed, and with it the claims are unknown.
+  const [claimsUnknown, setClaimsUnknown] = React.useState(false)
   const [loading, setLoading] = React.useState(true)
+  const [googleLoading, setGoogleLoading] = React.useState(googleNeedsWarmUp)
 
   // Listen to auth state. On every sign-in we also call ensureUserProfile —
   // it's idempotent, so re-runs across page loads are cheap (single read +
@@ -73,7 +79,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsub = onIdTokenChanged(auth, async (next) => {
       setUser(next)
       if (next) {
-        const token = await next.getIdTokenResult()
+        const token = await next.getIdTokenResult().catch(() => null)
+        if (!token) {
+          // Without this the start screen would never go away. When the signal
+          // is back the token is renewed, and that brings us here again.
+          setClaimsUnknown(true)
+          setLoading(false)
+          return
+        }
+        setClaimsUnknown(false)
         const claims = {
           admin: token.claims.admin === true,
           superadmin: token.claims.superadmin === true,
@@ -94,6 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           claims,
         }).catch((err) => console.error("ensureUserProfile failed:", err))
       } else {
+        setClaimsUnknown(false)
         setClaimAdmin(false)
         setClaimSuperAdmin(false)
         setDocRole(null)
@@ -102,6 +117,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })
     return unsub
   }, [])
+
+  const signedOut = !loading && user === null
+  React.useEffect(() => {
+    if (signedOut && googleLoading) void warmUpGoogle(auth).then(() => setGoogleLoading(false))
+  }, [signedOut, googleLoading])
 
   // Subscribe to the user's profile doc to track role changes in real
   // time (e.g. superadmin promotes them in another tab → role updates
@@ -187,7 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user !== null &&
     !claimAdmin &&
     !claimSuperAdmin &&
-    profileLoadedFor !== user.uid
+    (profileLoadedFor !== user.uid || (claimsUnknown && docRole === null))
 
   const value = React.useMemo<AuthState>(
     () => ({
@@ -197,6 +217,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       role,
       loading,
       roleLoading,
+      googleLoading,
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
@@ -209,6 +230,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       role,
       loading,
       roleLoading,
+      googleLoading,
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,

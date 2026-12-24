@@ -1,6 +1,14 @@
 import { initializeApp, getApps } from "firebase/app"
-import { connectAuthEmulator, getAuth } from "firebase/auth"
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  connectAuthEmulator,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from "firebase/auth"
 import { connectFirestoreEmulator, getFirestore } from "firebase/firestore"
+
+import { googlePopupResolver } from "@/lib/google-popup"
 
 // In test mode (vitest) the Firebase env vars aren't present in CI, and
 // the auth SDK throws `auth/invalid-api-key` if apiKey is empty. Tests
@@ -24,7 +32,11 @@ const firebaseConfig = {
 
 const app = getApps()[0] ?? initializeApp(firebaseConfig)
 
-export const auth = getAuth(app)
+// What `getAuth` does, except for when it loads Google's code.
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+  popupRedirectResolver: googlePopupResolver,
+})
 export const db = getFirestore(app)
 
 if (import.meta.env.VITE_USE_FIREBASE_EMULATORS === "1" && typeof window !== "undefined") {

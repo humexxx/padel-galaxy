@@ -30,7 +30,7 @@ type Props = {
 export function LoginForm({ mode, onModeChange, submitRef, className }: Props) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { signInWithEmail, signUpWithEmail, signInWithGoogle } = useAuth()
+  const { signInWithEmail, signUpWithEmail, signInWithGoogle, googleLoading } = useAuth()
 
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
@@ -81,8 +81,8 @@ export function LoginForm({ mode, onModeChange, submitRef, className }: Props) {
   return (
     <form noValidate onSubmit={onSubmit} className={cn("flex flex-col", className)}>
       <GoogleButton
-        loading={pending === "google"}
-        disabled={busy}
+        loading={pending === "google" || googleLoading}
+        disabled={busy || googleLoading}
         onClick={() => void attempt("google", signInWithGoogle)}
       />
 

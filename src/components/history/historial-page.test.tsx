@@ -9,6 +9,7 @@ import type { Match, Pozo } from "@/lib/pozo/types"
 const auth = { user: { uid: "me" }, isAdmin: false }
 let pozos: Pozo[] = []
 let hydrated = true
+let known = true
 let groupsHydrated = true
 /** The player linked to the viewer's account. */
 let me: { id: string } | null = null
@@ -18,7 +19,7 @@ const { removePozoMock } = vi.hoisted(() => ({
 }))
 
 vi.mock("@/contexts/auth-context", () => ({ useAuth: () => auth }))
-vi.mock("@/hooks/use-pozos", () => ({ usePozos: () => ({ pozos, hydrated }) }))
+vi.mock("@/hooks/use-pozos", () => ({ usePozos: () => ({ pozos, hydrated, known }) }))
 vi.mock("@/hooks/use-groups", () => {
   const groups = [{ id: "g1", name: "Martes noche" }]
   return {
@@ -113,6 +114,7 @@ beforeEach(() => {
   auth.isAdmin = false
   pozos = []
   hydrated = true
+  known = true
   groupsHydrated = true
   me = null
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver)
@@ -280,6 +282,13 @@ describe("<HistorialPage />", () => {
     expect(screen.getByText("Todavía no jugaste ningún pozo")).toBeVisible()
     expect(screen.getByRole("link", { name: "Ir a Pozos" })).toHaveAttribute("href", "/pozos")
     expect(screen.queryByRole("searchbox")).toBeNull()
+  })
+
+  it("doesn't say that there is nothing when it couldn't be read", () => {
+    known = false
+    renderPage()
+    expect(screen.getByText("No pudimos cargar el historial")).toBeVisible()
+    expect(screen.queryByText(/Todavía no/)).toBeNull()
   })
 
   it("while loading it doesn't say that there is nothing", () => {

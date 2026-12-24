@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Link, useSearchParams } from "react-router"
 
-import { AddIcon, CreateNewFolderIcon, HistoryIcon, SearchIcon } from "@/components/icons"
+import { AddIcon, CreateNewFolderIcon, ErrorIcon, HistoryIcon, SearchIcon } from "@/components/icons"
 import { PageContainer } from "@/components/page-container"
 import { fillContent } from "@/components/pozo/content-scroller"
 import { GroupList } from "@/components/pozo/group-list"
@@ -23,7 +23,7 @@ type Tab = "pozos" | "grupos"
 const TABS: Tab[] = ["pozos", "grupos"]
 
 export function PozosPage() {
-  const { pozos, hydrated } = usePozos()
+  const { pozos, hydrated, unavailable } = usePozos()
   const { isAdmin } = useAuth()
   // Organizers land here after login, which makes it the reliable moment to
   // repair pozos whose players linked their account after creation.
@@ -92,7 +92,13 @@ export function PozosPage() {
             <p role="status" className="sr-only">
               {query && hydrated && (found.length === 1 ? "1 pozo" : `${found.length} pozos`)}
             </p>
-            {noMatch ? (
+            {unavailable && pozos.length === 0 ? (
+              <div role="status">
+                <EmptyState icon={ErrorIcon} title="No pudimos cargar tus pozos">
+                  Revisá la conexión y volvé a intentar.
+                </EmptyState>
+              </div>
+            ) : noMatch ? (
               <NoMatch query={query} onClear={() => setSearch("")} />
             ) : (
               <PozoList pozos={query ? found : pozos} hydrated={hydrated} />

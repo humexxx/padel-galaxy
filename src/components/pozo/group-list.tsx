@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { FolderIcon, SearchIcon } from "@/components/icons"
+import { ErrorIcon, FolderIcon, SearchIcon } from "@/components/icons"
 import { GroupCreateDialog } from "@/components/pozo/group-create-dialog"
 import { summarizeGroups, summaryLabel, type GroupSummary } from "@/components/pozo/group-summary"
 import { Button } from "@/components/ui/button"
@@ -37,10 +37,16 @@ export function GroupList({
   onCreatingChange,
 }: Props) {
   const { isAdmin } = useAuth()
-  const { groups, hydrated } = useGroups()
+  const { groups, hydrated, unavailable } = useGroups()
   return (
     <>
-      {hydrated && pozosHydrated ? (
+      {unavailable ? (
+        <div role="status">
+          <EmptyState icon={ErrorIcon} title="No pudimos cargar los grupos">
+            Revisá la conexión y volvé a intentar.
+          </EmptyState>
+        </div>
+      ) : hydrated && pozosHydrated ? (
         <Groups
           groups={groups}
           pozos={pozos}

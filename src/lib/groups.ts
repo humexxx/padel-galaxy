@@ -2,7 +2,6 @@ import {
   arrayUnion,
   collection,
   doc,
-  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -13,6 +12,7 @@ import {
 } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
+import { subscribeList, type OnList } from "@/lib/storage-list"
 import { normalizeName } from "@/lib/players"
 
 const COLLECTION = "groups"
@@ -46,7 +46,7 @@ function groupDoc(id: string) {
 
 export function subscribeUserGroups(
   ownerId: string,
-  onData: (groups: GroupRecord[]) => void,
+  onData: OnList<GroupRecord>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(
@@ -54,13 +54,7 @@ export function subscribeUserGroups(
     where("ownerId", "==", ownerId),
     orderBy("nameLower", "asc"),
   )
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => d.data() as GroupRecord))
-    },
-    onError,
-  )
+  return subscribeList(q, (d) => d.data() as GroupRecord, onData, onError)
 }
 
 /**
@@ -72,17 +66,11 @@ export function subscribeUserGroups(
  * for the first non-owned doc.
  */
 export function subscribeAllGroups(
-  onData: (groups: GroupRecord[]) => void,
+  onData: OnList<GroupRecord>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(collection(db, COLLECTION), orderBy("nameLower", "asc"))
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => d.data() as GroupRecord))
-    },
-    onError,
-  )
+  return subscribeList(q, (d) => d.data() as GroupRecord, onData, onError)
 }
 
 /**
@@ -95,7 +83,7 @@ export function subscribeAllGroups(
  */
 export function subscribeParticipantGroups(
   uid: string,
-  onData: (groups: GroupRecord[]) => void,
+  onData: OnList<GroupRecord>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   // No orderBy here: combining array-contains with orderBy on a
@@ -107,13 +95,7 @@ export function subscribeParticipantGroups(
     collection(db, COLLECTION),
     where("participantUids", "array-contains", uid),
   )
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => d.data() as GroupRecord))
-    },
-    onError,
-  )
+  return subscribeList(q, (d) => d.data() as GroupRecord, onData, onError)
 }
 
 /**

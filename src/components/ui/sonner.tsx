@@ -4,6 +4,13 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { ErrorIcon, ProgressActivityIcon, WarningIcon } from "@/components/icons"
 import { useIsMobile } from "@/hooks/use-media-query"
 
+const aboveBars = {
+  bottom:
+    "calc(max(var(--bottom-bars, 0px), var(--sheet-footer, 0px), env(safe-area-inset-bottom, 0px)) + var(--keyboard, 0px) + 12px)",
+  left: 16,
+  right: 16,
+}
+
 /**
  * Material's snackbar: one dark line at the bottom of the screen, above
  * the bars or the floating button the page has there (`--bottom-bars`, set
@@ -18,13 +25,9 @@ const Toaster = (props: ToasterProps) => {
       theme={theme as ToasterProps["theme"]}
       containerAriaLabel="Avisos"
       position={isMobile ? "bottom-center" : "bottom-left"}
-      offset={{ bottom: 24, left: 24 }}
-      mobileOffset={{
-        bottom:
-          "calc(max(var(--bottom-bars, 0px), var(--sheet-footer, 0px)) + var(--keyboard, 0px) + 12px)",
-        left: 16,
-        right: 16,
-      }}
+      // Sonner's own phone width, that of `mobileOffset`, ends at 600px: before ours.
+      offset={isMobile ? aboveBars : { bottom: 24, left: 24 }}
+      mobileOffset={aboveBars}
       icons={{
         success: null,
         info: null,

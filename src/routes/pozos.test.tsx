@@ -22,6 +22,7 @@ const { auth, data, sync, createGroup, removePozo, toast } = vi.hoisted(() => ({
     pozos: [] as unknown[],
     groups: [] as unknown[],
     hydrated: true,
+    unavailable: false,
   },
   sync: vi.fn(),
   createGroup: vi.fn(),
@@ -31,10 +32,18 @@ const { auth, data, sync, createGroup, removePozo, toast } = vi.hoisted(() => ({
 
 vi.mock("@/contexts/auth-context", () => ({ useAuth: () => auth }))
 vi.mock("@/hooks/use-pozos", () => ({
-  usePozos: () => ({ pozos: data.pozos, hydrated: data.hydrated }),
+  usePozos: () => ({
+    pozos: data.pozos,
+    hydrated: data.hydrated,
+    unavailable: data.unavailable,
+  }),
 }))
 vi.mock("@/hooks/use-groups", () => ({
-  useGroups: () => ({ groups: data.groups, hydrated: data.hydrated }),
+  useGroups: () => ({
+    groups: data.groups,
+    hydrated: data.hydrated,
+    unavailable: data.unavailable,
+  }),
 }))
 vi.mock("@/hooks/use-linked-uids-sync", () => ({ useLinkedUidsSync: sync }))
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: {} }))
@@ -96,7 +105,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(Date, "now").mockReturnValue(NOW)
   Object.assign(auth, { user: { uid: "owner-1" }, isAdmin: true, isSuperAdmin: false })
-  Object.assign(data, { pozos: [], groups: [], hydrated: true })
+  Object.assign(data, { pozos: [], groups: [], hydrated: true, unavailable: false })
   createGroup.mockResolvedValue(undefined)
   removePozo.mockResolvedValue(undefined)
 })
@@ -193,6 +202,13 @@ describe("the pozos on the home page", () => {
     expect(screen.queryByRole("link", { name: "Nuevo pozo" })).not.toBeInTheDocument()
   })
 
+  it("doesn't say that there is nothing on when it couldn't be read", () => {
+    data.unavailable = true
+    renderPage()
+    expect(screen.getByText("No pudimos cargar tus pozos")).toBeVisible()
+    expect(screen.queryByText("No hay pozos en juego")).not.toBeInTheDocument()
+  })
+
   it("points to the history when there is nothing on, in the reader's terms", () => {
     renderPage()
     expect(screen.getByText("No hay pozos en juego")).toBeVisible()
@@ -229,7 +245,7 @@ function onPhone() {
   vi.spyOn(window, "matchMedia").mockImplementation(
     (query) =>
       ({
-        matches: query === "(max-width: 639px)",
+        matches: query === "(max-width: 39.99rem)",
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       }) as unknown as MediaQueryList,

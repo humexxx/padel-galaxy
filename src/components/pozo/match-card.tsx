@@ -298,7 +298,7 @@ function MatchFrame({
       data-match={match.id}
       aria-labelledby={id}
       className={cn(
-        "rounded-[20px] bg-card px-4 pt-3 pb-3 text-card-foreground transition-shadow duration-200",
+        "@container rounded-[20px] bg-card px-4 pt-3 pb-3 text-card-foreground transition-shadow duration-200",
         active && "shadow-elevation-2",
       )}
       {...props}
@@ -313,15 +313,15 @@ function MatchFrame({
         const pair = side === "A" ? match.teamA : match.teamB
         const names = [pair.playerA, pair.playerB].map((p) => playerById.get(p)?.name ?? "—")
         return (
-          <div key={side} className="flex items-center gap-3 py-1.5">
-            <span className="flex shrink-0 -space-x-2">
+          <div key={side} className="flex items-center gap-3 py-1.5 @max-[9rem]:flex-wrap">
+            <span className="flex shrink-0 -space-x-2 @max-[15rem]:hidden">
               {names.map((name, i) => (
                 <Monogram key={i} name={name} className="size-8 text-sm ring-2 ring-card" />
               ))}
             </span>
             <ul
               className={cn(
-                "min-w-0 flex-1 text-[0.9375rem] leading-5",
+                "min-w-0 flex-1 text-[0.9375rem] leading-5 @max-[9rem]:basis-full",
                 winner === side && "font-semibold",
                 winner !== null && winner !== side && "text-muted-foreground",
               )}
@@ -360,7 +360,7 @@ function SaveBadge({ state }: { state: SaveState }) {
       {/* Invisible width-reservation row: never changes, never animates. */}
       <span
         aria-hidden
-        className="invisible col-start-1 row-start-1 inline-flex items-center gap-1"
+        className="invisible col-start-1 row-start-1 inline-flex items-center gap-1 @max-[12rem]:hidden"
       >
         <ProgressActivityIcon className="size-3.5" />
         Guardando…
@@ -379,12 +379,12 @@ function SaveBadge({ state }: { state: SaveState }) {
           {state === "saving" ? (
             <>
               <ProgressActivityIcon className="size-3.5 animate-spin" />
-              Guardando…
+              <span className="@max-[12rem]:sr-only">Guardando…</span>
             </>
           ) : (
             <>
               <CheckIcon className="size-3.5" />
-              Guardado
+              <span className="@max-[12rem]:sr-only">Guardado</span>
             </>
           )}
         </span>
@@ -393,7 +393,8 @@ function SaveBadge({ state }: { state: SaveState }) {
   )
 }
 
-const scoreBox = "flex h-14 w-16 shrink-0 items-center justify-center rounded-2xl text-2xl tabular-nums"
+const scoreBox =
+  "ml-auto flex h-14 w-16 shrink-0 items-center justify-center rounded-2xl text-2xl tabular-nums"
 const wonBox = "bg-secondary font-medium text-secondary-foreground"
 
 function ScoreButton({
@@ -416,8 +417,9 @@ function ScoreButton({
       aria-label={`Games de ${team}: ${value ?? "sin cargar"}`}
       className={cn(
         scoreBox,
-        "transition-[background-color,box-shadow,opacity] outline-none select-none in-data-resting:opacity-40 focus-visible:ring-2 focus-visible:ring-ring",
+        "state-layer transition-[background-color,box-shadow,opacity] outline-none select-none in-data-resting:opacity-40 focus-visible:ring-2 focus-visible:ring-ring",
         won ? wonBox : "bg-muted",
+        value === null && !active && "ring-1 ring-input ring-inset",
         active && "bg-card text-foreground ring-2 ring-primary ring-inset",
       )}
     >
@@ -425,7 +427,7 @@ function ScoreButton({
         (active ? (
           <span aria-hidden className="h-7 w-0.5 animate-caret-blink rounded-full bg-primary" />
         ) : (
-          <span aria-hidden className="h-0.5 w-3 rounded-full bg-muted-foreground/50" />
+          <span aria-hidden className="h-0.5 w-3 rounded-full bg-muted-foreground" />
         ))}
     </button>
   )
@@ -469,8 +471,9 @@ function ScoreInput({
       }}
       className={cn(
         scoreBox,
-        "text-center transition-[background-color,box-shadow] outline-none focus:bg-card focus:text-foreground focus:ring-2 focus:ring-primary focus:ring-inset",
-        won ? wonBox : "bg-muted hover:bg-muted/70",
+        "state-layer text-center transition-[background-color,box-shadow] outline-none focus:bg-card focus:text-foreground focus:ring-2 focus:ring-primary focus:ring-inset",
+        won ? wonBox : "bg-muted",
+        value === "" && "ring-1 ring-input ring-inset",
       )}
       {...rest}
     />

@@ -10,6 +10,7 @@ import {
   studentsLabel,
   type ClassRecord,
 } from "@/lib/classes"
+import { settlesWithin } from "@/lib/settle"
 
 type Props = {
   /** The class to delete. Null closes the dialog. */
@@ -33,14 +34,28 @@ export function DeleteClassDialog({ record, classes, onClose }: Props) {
   const shown = asked?.record
 
   async function run(action: () => Promise<unknown>, message: string) {
+    const reportError = (err: unknown) => {
+      console.error("Error deleting class:", err)
+      toast.error("No se pudo eliminar")
+    }
     setBusy(true)
     try {
-      await action()
+      const work = action()
+      if (!(await settlesWithin(work))) {
+        onClose()
+        const waiting = toast.warning("Todavía no se eliminó", {
+          description: "Se elimina cuando vuelva la conexión. No cierres la app.",
+          duration: 10_000,
+        })
+        work
+          .then(() => toast.success(message), reportError)
+          .finally(() => toast.dismiss(waiting))
+        return
+      }
       toast.success(message)
       onClose()
     } catch (err) {
-      console.error("Error deleting class:", err)
-      toast.error("No se pudo eliminar")
+      reportError(err)
     } finally {
       setBusy(false)
     }
@@ -49,7 +64,7 @@ export function DeleteClassDialog({ record, classes, onClose }: Props) {
   return (
     <ResponsiveConfirm
       open={record !== null}
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && !busy && onClose()}
       title="¿Eliminar clase?"
       description={
         shown && (

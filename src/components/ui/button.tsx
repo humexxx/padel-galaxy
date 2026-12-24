@@ -17,21 +17,21 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground hover:bg-primary/92 hover:shadow-elevation-1 active:bg-primary/85 active:shadow-none",
         outline:
-          "border-input/60 bg-transparent text-primary hover:bg-primary/8 active:bg-primary/12 aria-expanded:bg-primary/8",
+          "border-input bg-transparent text-primary hover:bg-primary/8 active:bg-primary/12 aria-expanded:bg-primary/8",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/85 hover:shadow-elevation-1 active:shadow-none aria-expanded:bg-secondary/85",
+          "state-layer bg-secondary text-secondary-foreground hover:shadow-elevation-1 active:shadow-none aria-expanded:bg-secondary/85",
         ghost: "hover:bg-foreground/8 active:bg-foreground/12 aria-expanded:bg-foreground/8",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/92 hover:shadow-elevation-1 active:shadow-none",
+          "state-layer bg-destructive text-destructive-foreground hover:shadow-elevation-1 active:shadow-none",
         "destructive-tonal":
-          "bg-destructive-container text-destructive-container-foreground hover:bg-destructive-container/85 hover:shadow-elevation-1 active:shadow-none",
+          "state-layer bg-destructive-container text-destructive-container-foreground hover:shadow-elevation-1 active:shadow-none",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-12 gap-2 px-6 has-[>svg:first-child]:pl-4 has-[>svg:last-child]:pr-4 sm:h-10",
+        default: "h-12 gap-2 px-6 has-[>svg:first-child]:pl-4 has-[>svg:last-child]:pr-4 sm:h-10 pointer-coarse:h-12",
         sm: "h-10 gap-1.5 px-4 has-[>svg:first-child]:pl-3 has-[>svg:last-child]:pr-3 sm:h-9 [&_svg:not([class*='size-'])]:size-[1.125rem]",
-        lg: "h-14 gap-2 px-8 text-base has-[>svg:first-child]:pl-6 has-[>svg:last-child]:pr-6 sm:h-12",
-        icon: "size-12 sm:size-10 [&_svg:not([class*='size-'])]:size-6",
+        lg: "min-h-14 gap-2 px-8 py-1 text-base whitespace-normal has-[>svg:first-child]:pl-6 has-[>svg:last-child]:pr-6 sm:min-h-12",
+        icon: "size-12 sm:size-10 pointer-coarse:size-12 [&_svg:not([class*='size-'])]:size-6",
         "icon-sm": "size-10 sm:size-9 [&_svg:not([class*='size-'])]:size-5",
       },
     },

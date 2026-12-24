@@ -55,12 +55,12 @@ export function RoundStrip({ total, current, viewed, finalIndex, onSelect }: Pro
             aria-label={`${name}, ${state}`}
             onClick={() => onSelect(round)}
             className={cn(
-              "relative flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-medium tabular-nums transition-colors outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-ring disabled:text-muted-foreground/50",
+              "state-layer relative flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-medium tabular-nums transition-colors outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:text-muted-foreground/50",
               round === viewed
                 ? "bg-primary text-primary-foreground"
                 : round === current
-                  ? "text-primary ring-2 ring-primary ring-inset hover:bg-primary/8"
-                  : round < current && "bg-muted text-foreground hover:bg-muted/70",
+                  ? "border-2 border-primary text-primary"
+                  : round < current && "bg-muted text-foreground",
             )}
           >
             {isFinal ? <TrophyIcon className="size-5" /> : round + 1}

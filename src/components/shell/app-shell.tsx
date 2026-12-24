@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const cameFrom = (state as { from?: unknown } | null)?.from
   const topLevel = !cameFrom && items.some((item) => item.to === pathname)
 
-  const roomForDrawer = useMediaQuery("(min-width: 1280px)")
+  const roomForDrawer = useMediaQuery("(min-width: 80rem)")
   const [navExpanded, toggleNavExpanded] = useNavExpanded()
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const expanded = roomForDrawer && navExpanded
@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             e.preventDefault()
             scrollerRef.current?.focus()
           }}
-          className="sr-only z-50 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+          className="sr-only z-50 rounded-full bg-primary text-sm font-medium text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:px-6 focus:py-3"
         >
           Saltar al contenido
         </a>

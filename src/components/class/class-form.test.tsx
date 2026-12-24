@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import * as React from "react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent, { type UserEvent } from "@testing-library/user-event"
+import { createMemoryRouter, RouterProvider } from "react-router"
 import { Toaster, toast } from "sonner"
 
 import { ClassForm } from "@/components/class/class-form"
@@ -87,23 +89,37 @@ function makeClass(overrides: Partial<ClassRecord> = {}): ClassRecord {
 const onOpenChange = vi.fn()
 const onSaved = vi.fn()
 
+const Page = React.createContext<React.ReactNode>(null)
+const PageSlot = () => React.useContext(Page)
+
 function renderForm(props: Partial<React.ComponentProps<typeof ClassForm>> = {}) {
   const user = userEvent.setup()
+  const router = createMemoryRouter(
+    [
+      { path: "/pozos", element: <p>Los pozos</p> },
+      { path: "/clases", element: <PageSlot /> },
+    ],
+    { initialEntries: ["/pozos", "/clases"] },
+  )
   const ui = (more: typeof props = {}) => (
-    <>
-      <ClassForm
-        open
-        onOpenChange={onOpenChange}
-        onSaved={onSaved}
-        classes={[]}
-        {...props}
-        {...more}
-      />
+    <Page
+      value={
+        <ClassForm
+          open
+          onOpenChange={onOpenChange}
+          onSaved={onSaved}
+          classes={[]}
+          {...props}
+          {...more}
+        />
+      }
+    >
+      <RouterProvider router={router} />
       <Toaster />
-    </>
+    </Page>
   )
   const { rerender } = render(ui())
-  return { user, update: (more: typeof props) => rerender(ui(more)) }
+  return { user, router, update: (more: typeof props) => rerender(ui(more)) }
 }
 
 const day = (name: RegExp) => screen.getByRole("button", { name })
@@ -244,6 +260,65 @@ describe("booking", () => {
   })
 })
 
+describe("without a connection", () => {
+  // Only what the waiting takes, so that user-event and the toasts go on.
+  function hurry() {
+    const real = window.setTimeout
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number) =>
+      real(fn, ms === 5000 ? 20 : ms)) as typeof setTimeout)
+  }
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function bookAna(user: UserEvent) {
+    await chooseStudent(user, "Alumno de la clase", "Ana")
+    await user.click(day(/^Lunes 28 de diciembre/))
+    hurry()
+    await user.click(submit())
+  }
+
+  it("lets go of the form, and says it is saved once it is", async () => {
+    let land = (_: ClassRecord[]) => {}
+    createClassPackage.mockImplementationOnce(() => new Promise((resolve) => (land = resolve)))
+    const { user } = renderForm()
+    await bookAna(user)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(await screen.findByText("La clase todavía no se guardó")).toBeInTheDocument()
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(screen.queryByText("Clase agendada")).not.toBeInTheDocument()
+
+    await act(async () => land([makeClass()]))
+    expect(await screen.findByText("Clase agendada")).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText("La clase todavía no se guardó")).not.toBeInTheDocument(),
+    )
+  })
+
+  it("still tells of a class refused later", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    let refuse = (_: Error) => {}
+    createClassPackage.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+    const { user } = renderForm()
+    await bookAna(user)
+    await screen.findByText("La clase todavía no se guardó")
+    await act(async () => refuse(new Error("permission-denied")))
+    expect(await screen.findByText("No se pudo agendar la clase")).toBeInTheDocument()
+  })
+
+  it("queues the class without waiting for a student just created", async () => {
+    createPlayer.mockImplementationOnce(() => new Promise(() => {}))
+    const { user } = renderForm()
+    await user.click(screen.getByRole("button", { name: "Alumno de la clase" }))
+    await user.type(await screen.findByRole("combobox"), "Hugo")
+    await user.click(await screen.findByRole("option", { name: /Crear/ }))
+    await user.click(day(/^Lunes 28 de diciembre/))
+    await user.click(submit())
+    await waitFor(() => expect(createClassPackage).toHaveBeenCalled())
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+})
+
 describe("editing", () => {
   it("moves the class to the tapped day at its time, and offers to undo it", async () => {
     const editing = makeClass({ startsAt: at("2026-12-28", "10:15"), notes: "Volea" })
@@ -314,6 +389,27 @@ describe("leaving", () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     await user.click(await screen.findByRole("button", { name: "Descartar" }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("asks first when it is the back gesture, too", async () => {
+    const { user, router } = renderForm()
+    await user.type(screen.getByLabelText("Notas (opcional)"), "Volea")
+    await act(() => router.navigate(-1))
+    expect(await screen.findByText("¿Descartar la clase?")).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/clases")
+
+    await user.click(screen.getByRole("button", { name: "Seguir editando" }))
+    expect(screen.getByLabelText("Notas (opcional)")).toHaveValue("Volea")
+
+    await act(() => router.navigate(-1))
+    await user.click(await screen.findByRole("button", { name: "Descartar" }))
+    expect(await screen.findByText("Los pozos")).toBeInTheDocument()
+  })
+
+  it("goes back without asking when nothing was filled in", async () => {
+    const { router } = renderForm()
+    await act(() => router.navigate(-1))
+    expect(screen.getByText("Los pozos")).toBeInTheDocument()
   })
 
   it("starts clean the next time it opens", async () => {

@@ -25,11 +25,13 @@ import { useAgendaScroll } from "@/components/class/use-agenda-scroll"
 import { useFollowedMonth } from "@/components/class/use-followed-month"
 import { usePaneHeight } from "@/components/class/use-pane-height"
 import { useSearchFocus } from "@/components/class/use-search-focus"
-import { AddIcon } from "@/components/icons"
+import { AddIcon, ErrorIcon } from "@/components/icons"
 import { PageContainer } from "@/components/page-container"
 import { Fab } from "@/components/shell/fab"
 import { PageHeader } from "@/components/shell/page-header"
+import { Button } from "@/components/ui/button"
 import { InputChip } from "@/components/ui/chip"
+import { EmptyState } from "@/components/ui/empty-state"
 import { Monogram } from "@/components/ui/monogram"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useTabSwipe } from "@/components/ui/use-tab-swipe"
@@ -52,7 +54,7 @@ import { normalizeName } from "@/lib/players"
 const TABS = ["proximas", "pasadas"] as const
 
 export function ClasesPage() {
-  const { classes, hydrated } = useClasses()
+  const { classes, hydrated, unavailable } = useClasses()
   // A minute is fine: the only thing the clock decides here is when a class
   // starts and when it slides from "Próximas" to "Pasadas".
   const now = useNow(60_000)
@@ -253,7 +255,22 @@ export function ClasesPage() {
       <p role="status" className="sr-only">
         {filtering && `${classCount(counts.proximas)} por venir, ${counts.pasadas} pasadas`}
       </p>
-      {nothingYet ? (
+      {nothingYet && unavailable ? (
+        <div role="status">
+          <EmptyState
+            icon={ErrorIcon}
+            title="No pudimos cargar tus clases"
+            action={
+              <Button className="hidden sm:inline-flex" onClick={() => openForm(null)}>
+                <AddIcon />
+                Agendar clase
+              </Button>
+            }
+          >
+            Revisá la conexión y volvé a intentar.
+          </EmptyState>
+        </div>
+      ) : nothingYet ? (
         noClasses
       ) : hasPanes ? (
         <Panes

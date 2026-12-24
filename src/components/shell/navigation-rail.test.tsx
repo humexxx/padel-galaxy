@@ -91,6 +91,16 @@ describe("NavigationRail", () => {
     expect(onReselect).not.toHaveBeenCalled()
   })
 
+  it.each([true, false])("says what the count is (expanded: %s)", (expanded) => {
+    const item = { ...DESTINATIONS[0], active: true, current: true, count: 6 }
+    render(
+      <MemoryRouter>
+        <NavigationRail items={[item]} onReselect={() => undefined} expanded={expanded} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("link")).toHaveAccessibleName(/^Pozos\s?, 6 sin terminar$/)
+  })
+
   it("says what the create button does once there's room, and in a tooltip until then", () => {
     renderAt("/pozos")
     expect(screen.queryByText("Nuevo pozo")).not.toBeInTheDocument()

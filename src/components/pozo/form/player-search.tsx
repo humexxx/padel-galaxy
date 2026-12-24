@@ -133,6 +133,8 @@ export function PlayerSearch({
           onKeyDown={handleKeyDown}
           placeholder="Buscar o crear…"
           autoCapitalize="words"
+          // The longest name the rules accept.
+          maxLength={80}
           // "next" would move the focus on Android instead of sending Enter.
           enterKeyHint="enter"
         />
@@ -266,7 +268,7 @@ function OptionRow({
       className={cn(
         "flex min-h-14 cursor-pointer items-center gap-4 rounded-[4px] px-4 py-2 transition-colors select-none [span+&]:rounded-t-[20px] first:rounded-t-[20px] last:rounded-b-[20px]",
         chosen
-          ? "bg-secondary text-secondary-foreground hover:bg-secondary/85"
+          ? "state-layer bg-secondary text-secondary-foreground"
           : "bg-card text-card-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_5%,var(--card))] active:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--card))]",
         highlight === "first" && !chosen && "bg-accent",
         highlight === "cursor" && "ring-2 ring-ring ring-inset",

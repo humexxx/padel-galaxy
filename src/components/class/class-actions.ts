@@ -8,6 +8,7 @@ import {
   openIcs,
 } from "@/lib/calendar"
 import { setClassStatus, type ClassRecord, type ClassStatus } from "@/lib/classes"
+import { ACTION_TOAST_MS } from "@/lib/toast"
 
 function statusMessage(from: ClassStatus, to: ClassStatus): string {
   if (to === "done") return "Clase marcada como dada"
@@ -31,6 +32,7 @@ export async function changeStatus(record: ClassRecord, status: ClassStatus): Pr
   const previous = record.status
   if (!(await saveStatus(record.id, status))) return
   toast.success(statusMessage(previous, status), {
+    duration: ACTION_TOAST_MS,
     action: { label: "Deshacer", onClick: () => void saveStatus(record.id, previous) },
   })
 }

@@ -39,6 +39,9 @@ function isBusy(target: EventTarget | null): boolean {
  * What isn't a number goes at the bottom, over the button that brings the pad
  * up: the second half of a double tap there types nothing.
  *
+ * With larger text its size stays in px, or it would push the matches off the
+ * screen.
+ *
  * It stands in for the phone's own keyboard, which covered half the
  * matches, asked for a precise tap on a small field each time, and on iOS
  * pushed the page around underneath.
@@ -104,13 +107,13 @@ export function ScorePad({ cell, team, value, correcting, waits, onEnter, onClos
       tabIndex={-1}
       data-slot="score-pad"
       aria-label={`Games de ${team}`}
-      className="animate-in rounded-t-[28px] bg-surface-container px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] duration-200 ease-out outline-none select-none fade-in-0 slide-in-from-bottom-2"
+      className="animate-in rounded-t-[28px] bg-surface-container px-[16px] pt-[12px] pb-[max(12px,var(--safe-bottom))] duration-200 ease-out outline-none select-none fade-in-0 slide-in-from-bottom-2"
     >
       <div className="mx-auto max-w-md">
         <div
           data-score-keys
           className={cn(
-            "grid grid-cols-3 gap-2 transition-opacity duration-150 short:grid-cols-6",
+            "grid grid-cols-3 gap-[8px] transition-opacity duration-150 short:grid-cols-6",
             !ready && "opacity-40",
           )}
         >
@@ -138,12 +141,16 @@ export function ScorePad({ cell, team, value, correcting, waits, onEnter, onClos
             {tens * 10 + 10}+
           </Key>
         </div>
-        <div className="mt-2 flex h-14 items-center justify-between gap-2 pl-2 short:h-12">
+        <div className="mt-[8px] flex min-h-[min(3.5rem,56px)] items-center justify-between gap-2 pl-2 short:min-h-[min(3rem,48px)]">
           <p aria-live="polite" className="line-clamp-2 min-w-0 text-sm leading-5 text-balance">
             <span className="text-muted-foreground">Games de </span>
             <span className="font-medium">{team}</span>
           </p>
-          <Button variant="ghost" className="text-primary" onClick={onClose}>
+          <Button
+            variant="ghost"
+            className="text-primary pointer-coarse:h-[48px]"
+            onClick={onClose}
+          >
             Listo
           </Button>
         </div>
@@ -164,7 +171,7 @@ function Key({
     <button
       type="button"
       className={cn(
-        "flex h-13 items-center justify-center rounded-full text-2xl tabular-nums transition-[border-radius,background-color] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring active:rounded-2xl disabled:opacity-40 short:h-11",
+        "flex h-[52px] items-center justify-center rounded-full text-[min(1.5rem,32px)] leading-none tabular-nums transition-[border-radius,background-color] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring active:rounded-2xl disabled:opacity-40 short:h-[44px]",
         tonal
           ? "text-base font-medium text-primary active:bg-foreground/10"
           : "bg-card active:bg-secondary dark:bg-surface-bright dark:active:bg-secondary",

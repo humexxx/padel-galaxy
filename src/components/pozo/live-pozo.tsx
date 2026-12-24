@@ -56,7 +56,7 @@ export function LivePozo({ pozo, canEdit, onUpdate, onChangeGroup, onFinish }: P
   const isMobile = useIsMobile()
   // Fingers get the score pad; a mouse comes with a keyboard to type on.
   const touch = useMediaQuery("(pointer: coarse)")
-  const wide = useMediaQuery("(min-width: 1024px)")
+  const wide = useMediaQuery("(min-width: 64rem)")
 
   const warmup = pozo.status === "warmup" && pozo.warmupEndsAt !== null
   const editable = pozo.status === "playing" && canEdit

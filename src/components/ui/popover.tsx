@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 
+import { isAndroid, useCloseWatcher } from "@/hooks/use-close-watcher"
 import { cn } from "@/lib/utils"
 
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
@@ -11,8 +12,16 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
 }
 
+/** Android's back closes the popover, not the dialog or the page under it. */
+function BackCloses() {
+  const ref = React.useRef<HTMLButtonElement>(null)
+  useCloseWatcher(isAndroid, () => ref.current?.click())
+  return isAndroid && <PopoverPrimitive.Close ref={ref} hidden tabIndex={-1} />
+}
+
 function PopoverContent({
   className,
+  children,
   align = "center",
   alignOffset = 0,
   side = "bottom",
@@ -41,7 +50,10 @@ function PopoverContent({
             className
           )}
           {...props}
-        />
+        >
+          <BackCloses />
+          {children}
+        </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   )

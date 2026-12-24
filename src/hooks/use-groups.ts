@@ -12,6 +12,7 @@ export function useGroups() {
   const { user, isAdmin } = useAuth()
   const [groups, setGroups] = React.useState<GroupRecord[]>([])
   const [hydrated, setHydrated] = React.useState(false)
+  const [known, setKnown] = React.useState(false)
 
   React.useEffect(() => {
     if (!user) {
@@ -26,12 +27,14 @@ export function useGroups() {
     // pozo has to see (and keep) its group. Rules allow `isAdmin` reads.
     if (isAdmin) {
       return subscribeAllGroups(
-        (list) => {
+        (list, known = true) => {
           setGroups(list)
+          setKnown(known)
           setHydrated(true)
         },
         (err) => {
           console.error("subscribeAllGroups failed:", err)
+          setKnown(false)
           setHydrated(true)
         },
       )
@@ -49,6 +52,8 @@ export function useGroups() {
     let participant: GroupRecord[] = []
     let ownedReady = false
     let participantReady = false
+    let ownedKnown = false
+    let participantKnown = false
     const flush = () => {
       const byId = new Map<string, GroupRecord>()
       for (const g of owned) byId.set(g.id, g)
@@ -57,12 +62,14 @@ export function useGroups() {
         a.nameLower.localeCompare(b.nameLower),
       )
       setGroups(merged)
+      setKnown(ownedKnown && participantKnown)
       if (ownedReady && participantReady) setHydrated(true)
     }
     const unsubOwned = subscribeUserGroups(
       user.uid,
-      (list) => {
+      (list, known = true) => {
         owned = list
+        ownedKnown = known
         ownedReady = true
         flush()
       },
@@ -73,20 +80,23 @@ export function useGroups() {
         // state renders.
         console.error("subscribeUserGroups failed:", err)
         owned = []
+        ownedKnown = false
         ownedReady = true
         flush()
       },
     )
     const unsubParticipant = subscribeParticipantGroups(
       user.uid,
-      (list) => {
+      (list, known = true) => {
         participant = list
+        participantKnown = known
         participantReady = true
         flush()
       },
       (err) => {
         console.error("subscribeParticipantGroups failed:", err)
         participant = []
+        participantKnown = false
         participantReady = true
         flush()
       },
@@ -97,7 +107,10 @@ export function useGroups() {
     }
   }, [user, isAdmin])
 
-  return { groups, hydrated }
+  // Empty, but not because there are none: they couldn't be read.
+  const unavailable = Boolean(user) && hydrated && !known && groups.length === 0
+
+  return { groups, hydrated, unavailable }
 }
 
 export function useGroup(id: string) {

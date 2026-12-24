@@ -12,7 +12,7 @@ import { HistoryFilters } from "@/components/history/history-filters"
 import { HistoryList } from "@/components/history/history-list"
 import { useAddressSearch } from "@/components/history/use-address-search"
 import { useRememberedState } from "@/hooks/use-remembered-state"
-import { HistoryIcon, SearchIcon } from "@/components/icons"
+import { ErrorIcon, HistoryIcon, SearchIcon } from "@/components/icons"
 import { PageContainer } from "@/components/page-container"
 import { PageHeader } from "@/components/shell/page-header"
 import { Button } from "@/components/ui/button"
@@ -26,7 +26,7 @@ import { usePozos } from "@/hooks/use-pozos"
 
 export function HistorialPage() {
   const { isAdmin } = useAuth()
-  const { pozos, hydrated } = usePozos()
+  const { pozos, hydrated, known } = usePozos()
   const groupList = useGroups()
   const groups = groupList.hydrated ? groupList.groups : null
   const { player: me } = useMyPlayer()
@@ -78,7 +78,13 @@ export function HistorialPage() {
         {!loading && !empty && (count ?? total)}
       </p>
 
-      {empty ? (
+      {empty && !known ? (
+        <div role="status">
+          <EmptyState icon={ErrorIcon} title="No pudimos cargar el historial">
+            Revisá la conexión y volvé a intentar.
+          </EmptyState>
+        </div>
+      ) : empty ? (
         <EmptyHistory organizer={isAdmin} />
       ) : (
         <div ref={contentRef} className="space-y-4">

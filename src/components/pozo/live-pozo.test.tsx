@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import * as React from "react"
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { MemoryRouter } from "react-router"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -25,7 +26,7 @@ const originalMatchMedia = window.matchMedia
 /** A phone: touch, narrow. */
 function mockPhone() {
   window.matchMedia = ((query: string) => ({
-    matches: query === "(pointer: coarse)" || query === "(max-width: 639px)",
+    matches: query === "(pointer: coarse)" || query === "(max-width: 39.99rem)",
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   })) as unknown as typeof window.matchMedia
@@ -87,6 +88,23 @@ const saved = () =>
     .filter((m) => m.round === current.currentRound)
     .sort((a, b) => a.court - b.court)
     .map((m) => [m.gamesA, m.gamesB])
+
+describe("on a wide screen", () => {
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+  })
+
+  it("puts the table next to the matches at Tailwind's lg, which follows the text size", () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(min-width: 64rem)",
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia
+    render(<Game initial={newPozo()} />, { wrapper: MemoryRouter })
+    expect(screen.queryByRole("tab", { name: "Posiciones" })).toBeNull()
+    expect(screen.getByRole("table")).toBeInTheDocument()
+  })
+})
 
 describe("scoring a round on a phone", () => {
   beforeEach(() => {

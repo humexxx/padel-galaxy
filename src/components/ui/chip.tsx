@@ -18,9 +18,9 @@ import { cn } from "@/lib/utils"
 const chipClass =
   "relative inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none after:absolute after:-inset-y-2 after:inset-x-0 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[1.125rem] [&_svg]:shrink-0"
 const idleClass =
-  "border-input/60 text-muted-foreground hover:bg-foreground/8 active:bg-foreground/12"
+  "border-input text-muted-foreground hover:bg-foreground/8 active:bg-foreground/12"
 const selectedClass =
-  "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/85"
+  "state-layer border-transparent bg-secondary text-secondary-foreground"
 
 /**
  * One line of chips that scrolls sideways, edge to edge, when they don't
@@ -170,7 +170,7 @@ function InputChip({
       className={cn(
         chipClass,
         // Its own touch area would lie over the × and take the taps.
-        "border-input/60 text-foreground after:hidden",
+        "border-input text-foreground after:hidden",
         leading && "pl-1",
         onRemove && "pr-1",
         className,

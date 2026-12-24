@@ -23,7 +23,7 @@ export function GoogleButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "w-full border-input bg-card text-foreground hover:bg-accent dark:bg-background dark:hover:bg-accent",
+        "h-auto min-h-12 w-full px-4 py-2 whitespace-normal sm:h-auto sm:min-h-10 pointer-coarse:h-auto pointer-coarse:min-h-12 border-input bg-card text-foreground hover:bg-accent dark:bg-background dark:hover:bg-accent",
         loading && "disabled:opacity-100",
       )}
     >

@@ -44,6 +44,15 @@ beforeEach(() => {
   settings.signupsEnabled = true
 })
 
+it("takes the focus itself, and not its first field", async () => {
+  const { user } = open()
+  const page = screen.getByRole("main", { name: "Ingresá a tu cuenta" })
+  expect(page).toHaveFocus()
+  await user.click(button("Crear cuenta"))
+  expect(page).toHaveAccessibleName("Creá tu cuenta")
+  expect(page).not.toHaveFocus()
+})
+
 describe("signing in", () => {
   it("goes to the pozos", async () => {
     const { user, url } = open()
@@ -155,6 +164,7 @@ describe("creating an account", () => {
     expect(email()).toHaveValue("caro@club.com")
     expect(password()).toHaveValue("secreta")
     expect(password()).toHaveAttribute("autocomplete", "new-password")
+    expect(email()).toHaveAttribute("autocomplete", "username")
 
     await user.click(button("Ya tengo cuenta"))
     expect(screen.getByRole("heading", { name: "Ingresá a tu cuenta" })).toBeVisible()

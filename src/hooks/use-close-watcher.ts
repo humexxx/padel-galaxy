@@ -1,5 +1,9 @@
 import * as React from "react"
 
+/** On a desktop, a CloseWatcher takes Escape as well, which dialogs and menus
+ *  already handle: it would close two layers at once. */
+export const isAndroid = /android/i.test(navigator.userAgent)
+
 type CloseWatcher = { onclose: (() => void) | null; destroy: () => void }
 
 /**

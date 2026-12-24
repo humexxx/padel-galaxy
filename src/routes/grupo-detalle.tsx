@@ -101,7 +101,7 @@ const CHART_SUBTITLE: Record<StandingsSort, string> = {
 function GroupStats({ pozos }: { pozos: Pozo[] }) {
   const [view, setView] = useGroupView()
   const { metric, weekly } = view
-  const sideBySide = useMediaQuery("(min-width: 1024px)")
+  const sideBySide = useMediaQuery("(min-width: 64rem)")
   const period = React.useMemo(() => view.period ?? defaultPeriod(pozos), [view.period, pozos])
 
   const { aggregate, entries, pozosInRange } = React.useMemo(

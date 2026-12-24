@@ -11,7 +11,7 @@ import { ClasesPage } from "./clases"
 // ---------- Mocks ----------
 
 const { agenda } = vi.hoisted(() => ({
-  agenda: { classes: [] as ClassRecord[], hydrated: true },
+  agenda: { classes: [] as ClassRecord[], hydrated: true, unavailable: false },
 }))
 vi.mock("@/hooks/use-classes", () => ({ useClasses: () => agenda }))
 vi.mock("@/hooks/use-players", () => ({ usePlayers: () => ({ players: [], hydrated: true }) }))
@@ -136,6 +136,7 @@ beforeEach(() => {
   )
   vi.useFakeTimers({ now: at("2026-12-23", "12:20"), toFake: ["Date"] })
   agenda.hydrated = true
+  agenda.unavailable = false
   agenda.classes = [
     ...PACK,
     makeClass("bruno", { students: [BRUNO], startsAt: at("2026-12-28", "18:00") }),
@@ -252,6 +253,15 @@ describe("the agenda", () => {
     const tapped = within(strip).getByRole("button", { name: /^Lunes 21/ })
     await user.click(tapped)
     expect(tapped).toHaveFocus()
+  })
+
+  it("doesn't call it empty when it couldn't be read, and still books", async () => {
+    Object.assign(agenda, { classes: [], unavailable: true })
+    const { user } = renderPage()
+    expect(screen.getByText("No pudimos cargar tus clases").closest("[role=status]")).toBeVisible()
+    expect(screen.queryByText("No tenés clases agendadas")).not.toBeInTheDocument()
+    await user.click(screen.getAllByRole("button", { name: "Agendar clase" })[0])
+    expect(await screen.findByRole("dialog", { name: "Agendar clase" })).toBeInTheDocument()
   })
 
   it("says so when there is nothing yet, whatever is typed in the search", async () => {
@@ -440,6 +450,24 @@ describe("one class", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Eliminar" }))
     await screen.findByRole("button", { name: "Eliminar esta clase" })
     expect(screen.queryByRole("button", { name: /paquete/ })).not.toBeInTheDocument()
+  })
+
+  it("doesn't keep the question open while a delete waits for the signal", async () => {
+    deleteClass.mockImplementationOnce(() => new Promise(() => {}))
+    const { user } = renderPage()
+    await user.click(events()[1])
+    await user.click(await screen.findByRole("button", { name: "Más opciones" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Eliminar" }))
+    const real = window.setTimeout
+    const hurried = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+      fn: () => void,
+      ms?: number,
+    ) => real(fn, ms === 5000 ? 20 : ms)) as typeof setTimeout)
+    onTestFinished(() => hurried.mockRestore())
+    await user.click(await screen.findByRole("button", { name: "Eliminar esta clase" }))
+    expect(await screen.findByText("Todavía no se eliminó")).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText("¿Eliminar clase?")).not.toBeInTheDocument())
+    expect(screen.queryByText("Clase eliminada")).not.toBeInTheDocument()
   })
 
   it("is deleted alone or with its whole package, after asking", async () => {

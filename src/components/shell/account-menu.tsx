@@ -126,7 +126,7 @@ export function AccountMenu({ className }: { className?: string }) {
                     value={value}
                     nativeButton
                     render={<button type="button" />}
-                    className="flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-muted px-1 text-xs font-medium text-muted-foreground transition-[color,background-color,border-radius] duration-200 outline-none select-none first:rounded-l-[20px] last:rounded-r-[20px] hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-checked:rounded-[20px] data-checked:bg-secondary data-checked:text-secondary-foreground data-checked:hover:bg-secondary/85"
+                    className="state-layer flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-muted px-1 text-xs font-medium text-muted-foreground transition-[color,background-color,border-radius] duration-200 outline-none select-none first:rounded-l-[20px] last:rounded-r-[20px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-checked:rounded-[20px] data-checked:bg-primary data-checked:text-primary-foreground data-checked:focus-visible:ring-primary-foreground"
                   >
                     <Icon className="size-[1.125rem]" filled={selected} />
                     {label}

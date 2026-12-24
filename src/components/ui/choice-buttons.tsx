@@ -30,7 +30,7 @@ export function ChoiceButtons<T extends string | number>({
       value={value}
       onValueChange={(next) => onChange(next as T)}
       disabled={disabled}
-      className="flex h-12 gap-0.5"
+      className="flex min-h-12 flex-wrap gap-0.5"
     >
       {options.map(({ value, label, icon: Icon }) => (
         <Radio.Root
@@ -38,7 +38,7 @@ export function ChoiceButtons<T extends string | number>({
           value={value}
           nativeButton
           render={<button type="button" />}
-          className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-muted px-2 text-sm font-medium text-muted-foreground tabular-nums transition-[color,background-color,border-radius] duration-200 outline-none select-none first:rounded-l-3xl last:rounded-r-3xl hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-40 data-checked:rounded-3xl data-checked:bg-secondary data-checked:text-secondary-foreground data-checked:hover:bg-secondary/85"
+          className="state-layer flex min-h-12 min-w-fit flex-1 items-center justify-center gap-2 rounded-lg bg-muted px-2 text-sm font-medium text-muted-foreground tabular-nums transition-[color,background-color,border-radius] duration-200 outline-none select-none first:rounded-l-3xl last:rounded-r-3xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-40 data-checked:rounded-3xl data-checked:bg-primary data-checked:text-primary-foreground data-checked:focus-visible:ring-primary-foreground"
         >
           {Icon && <Icon className="size-5 shrink-0" />}
           {label}

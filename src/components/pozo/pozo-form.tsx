@@ -46,6 +46,7 @@ import { useIsMobile } from "@/hooks/use-media-query"
 import { usePlayers } from "@/hooks/use-players"
 import { usePozos } from "@/hooks/use-pozos"
 import { scrollBehavior } from "@/lib/motion"
+import { ACTION_TOAST_MS } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
 /** On phones "Listo" is right in front of "Crear pozo", and nobody has seen
@@ -105,6 +106,7 @@ export function PozoForm() {
   function offerUndo(message: string) {
     toast(message, {
       id: UNDO_TOAST,
+      duration: ACTION_TOAST_MS,
       action: { label: "Deshacer", onClick: form.restorePlayers },
     })
   }

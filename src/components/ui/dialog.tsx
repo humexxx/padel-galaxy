@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { TapShield } from "@/components/ui/tap-shield"
 import { CloseIcon } from "@/components/icons"
+import { isAndroid, useCloseWatcher } from "@/hooks/use-close-watcher"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -16,6 +17,21 @@ function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
 
 function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+}
+
+/**
+ * Goes inside a dialog's popup: Android's back closes it instead of leaving the
+ * page. It presses a button, so whoever asks before closing asks here too.
+ * Sheets don't need it, their primitive does the same.
+ */
+function BackCloses() {
+  return isAndroid && <BackButton />
+}
+
+function BackButton() {
+  const ref = React.useRef<HTMLButtonElement>(null)
+  useCloseWatcher(true, () => ref.current?.click())
+  return <DialogPrimitive.Close ref={ref} hidden tabIndex={-1} />
 }
 
 /** In the middle of what the on-screen keyboard leaves free (`--keyboard`, see
@@ -46,6 +62,7 @@ function DialogContent({
         {...props}
       >
         <TapShield />
+        <BackCloses />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
@@ -117,6 +134,7 @@ function DialogDescription({
 }
 
 export {
+  BackCloses,
   Dialog,
   DialogClose,
   DialogContent,

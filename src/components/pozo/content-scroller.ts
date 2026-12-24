@@ -21,7 +21,8 @@ function topIn(content: HTMLElement, el: Element) {
  * Keeps the match being scored in view above the score pad. The page stops
  * where something begins, so nothing is left cut in half at its top: at the
  * page's own beginning if the match can be seen from there, or else at the
- * rounds or at one of the matches. If a whole match doesn't fit, its score.
+ * rounds or at one of the matches. If a whole match doesn't fit, the team's
+ * line, and if not even that does, its score.
  */
 export function showMatch(rounds: HTMLElement, matchId: string, side: string) {
   const content = scroller()
@@ -37,7 +38,9 @@ export function showMatch(rounds: HTMLElement, matchId: string, side: string) {
   if (top === undefined || cardEnd - top < card.offsetHeight) {
     const score = card.querySelector(`[data-side="${side}"]`)
     if (!score) return
-    top = topIn(content, score) - GAP
+    const line = score.parentElement
+    const fits = line !== null && line.offsetHeight + GAP <= height
+    top = topIn(content, fits ? line : score) - GAP
   }
   // The last matches can't be taken to the top without some room under them.
   const needed = top + height - topIn(content, rounds)

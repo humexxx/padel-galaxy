@@ -181,6 +181,21 @@
   --muted: #3c4043;
 }
 
+/* What a control shows while it is pointed at or pressed: a veil of its own
+ * text colour, so it works over any fill and in both themes. */
+@utility state-layer {
+  &:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    @media (hover: hover) {
+      &:hover {
+        background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0);
+      }
+    }
+    &:active {
+      background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+    }
+  }
+}
+
 /* The signed-in app is a frame the size of the screen in which only the
  * content scrolls (see components/shell/app-shell.tsx). Nothing in it is
  * `fixed` or `sticky` to the browser's viewport. */

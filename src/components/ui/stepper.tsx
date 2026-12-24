@@ -61,7 +61,7 @@ export function Stepper({
       </StepButton>
       <output
         aria-live="polite"
-        className="min-w-16 text-center text-lg font-medium whitespace-nowrap tabular-nums"
+        className="min-w-[min(4rem,18vw)] text-center text-lg font-medium whitespace-nowrap tabular-nums"
       >
         {format(value)}
       </output>
@@ -120,6 +120,7 @@ function StepButton({
       type="button"
       variant="secondary"
       size="icon"
+      className="max-w-[48px] shrink-0"
       disabled={disabled || atLimit}
       // At the limit it keeps the focus: the other button is one Tab away.
       focusableWhenDisabled={!disabled}

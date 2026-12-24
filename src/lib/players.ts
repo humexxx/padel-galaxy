@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
+import { subscribeList, type OnList } from "@/lib/storage-list"
 
 const COLLECTION = "players"
 
@@ -53,7 +54,7 @@ export function normalizeName(name: string): string {
 
 export function subscribeUserPlayers(
   ownerId: string,
-  onData: (players: PlayerRecord[]) => void,
+  onData: OnList<PlayerRecord>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(
@@ -61,13 +62,7 @@ export function subscribeUserPlayers(
     where("ownerId", "==", ownerId),
     orderBy("nameLower", "asc"),
   )
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => d.data() as PlayerRecord))
-    },
-    onError,
-  )
+  return subscribeList(q, (d) => d.data() as PlayerRecord, onData, onError)
 }
 
 /**
@@ -133,17 +128,11 @@ export function pickMyPlayer(
  * invited to.
  */
 export function subscribeAllPlayers(
-  onData: (players: PlayerRecord[]) => void,
+  onData: OnList<PlayerRecord>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(collection(db, COLLECTION), orderBy("nameLower", "asc"))
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => d.data() as PlayerRecord))
-    },
-    onError,
-  )
+  return subscribeList(q, (d) => d.data() as PlayerRecord, onData, onError)
 }
 
 type CreatePlayerInput = {

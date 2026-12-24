@@ -16,6 +16,7 @@ export function useClasses() {
   const { user, isSuperAdmin } = useAuth()
   const [classes, setClasses] = React.useState<ClassRecord[]>([])
   const [hydrated, setHydrated] = React.useState(false)
+  const [known, setKnown] = React.useState(false)
 
   React.useEffect(() => {
     if (!user) {
@@ -24,15 +25,16 @@ export function useClasses() {
       return
     }
     setHydrated(false)
-    const onData = (list: ClassRecord[]) => {
+    const onData = (list: ClassRecord[], known = true) => {
       setClasses(list)
+      setKnown(known)
       setHydrated(true)
     }
     const onError = (err: Error) => {
       // A missing composite index or a denied read shouldn't leave the page
-      // spinning forever — show the empty state and log the reason.
+      // spinning forever.
       console.error("useClasses subscription error:", err)
-      setClasses([])
+      setKnown(false)
       setHydrated(true)
     }
     return isSuperAdmin
@@ -40,5 +42,8 @@ export function useClasses() {
       : subscribeOwnerClasses(user.uid, onData, onError)
   }, [user, isSuperAdmin])
 
-  return { classes, hydrated }
+  // Empty, but not because there are none: they couldn't be read.
+  const unavailable = Boolean(user) && hydrated && !known && classes.length === 0
+
+  return { classes, hydrated, unavailable }
 }

@@ -8,6 +8,7 @@ import { personName } from "@/components/admin/people"
 import { ShieldPersonIcon } from "@/components/icons"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { ResponsiveConfirm } from "@/components/ui/responsive-confirm"
+import { ACTION_TOAST_MS } from "@/lib/toast"
 import { setUserRole, type UserProfile } from "@/lib/user-profile"
 
 type Props = {
@@ -76,6 +77,7 @@ async function makeAdmin(user: UserProfile) {
     return
   }
   toast.success(`${personName(user)} ahora es admin`, {
+    duration: ACTION_TOAST_MS,
     action: { label: "Deshacer", onClick: () => undoAdmin(user) },
   })
   await clearInvite(user.email)

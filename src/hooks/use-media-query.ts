@@ -22,7 +22,9 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /** Below Tailwind's `sm` breakpoint — phones, where soft keyboards eat the
- * viewport and anchored popovers make for cramped pickers. */
+ * viewport and anchored popovers make for cramped pickers. In rem, like
+ * Tailwind's breakpoints: in px, a larger text size in the browser would mix
+ * the two layouts. */
 export function useIsMobile(): boolean {
-  return useMediaQuery("(max-width: 639px)")
+  return useMediaQuery("(max-width: 39.99rem)")
 }

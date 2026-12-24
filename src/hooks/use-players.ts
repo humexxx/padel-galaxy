@@ -14,6 +14,7 @@ export function usePlayers() {
   const { user, isAdmin } = useAuth()
   const [players, setPlayers] = React.useState<PlayerRecord[]>([])
   const [hydrated, setHydrated] = React.useState(false)
+  const [known, setKnown] = React.useState(false)
 
   React.useEffect(() => {
     if (!user) {
@@ -27,19 +28,25 @@ export function usePlayers() {
     // by other organizers. Clientes still see only their own records
     // (owned + auto-created on signup). Rules already allow `isAdmin`
     // reads on any /players doc, so the broader query is safe.
-    const unsub = isAdmin
-      ? subscribeAllPlayers((list) => {
-          setPlayers(list)
-          setHydrated(true)
-        })
-      : subscribeUserPlayers(user.uid, (list) => {
-          setPlayers(list)
-          setHydrated(true)
-        })
-    return unsub
+    const onData = (list: PlayerRecord[], known = true) => {
+      setPlayers(list)
+      setKnown(known)
+      setHydrated(true)
+    }
+    const onError = (err: Error) => {
+      console.error("usePlayers subscription error:", err)
+      setKnown(false)
+      setHydrated(true)
+    }
+    return isAdmin
+      ? subscribeAllPlayers(onData, onError)
+      : subscribeUserPlayers(user.uid, onData, onError)
   }, [user, isAdmin])
 
-  return { players, hydrated }
+  // Empty, but not because there are none: they couldn't be read.
+  const unavailable = Boolean(user) && hydrated && !known && players.length === 0
+
+  return { players, hydrated, unavailable }
 }
 
 /**

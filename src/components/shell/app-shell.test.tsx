@@ -25,8 +25,8 @@ const originalMatchMedia = window.matchMedia
 function mockScreen(phone: boolean, width = 1024) {
   window.matchMedia = ((query: string) => ({
     matches: phone
-      ? query === "(max-width: 639px)"
-      : query === "(min-width: 1280px)" && width >= 1280,
+      ? query === "(max-width: 39.99rem)"
+      : query === "(min-width: 80rem)" && width >= 1280,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   })) as unknown as typeof window.matchMedia
@@ -119,6 +119,13 @@ describe("AppShell on a phone", () => {
     expect(nav.parentElement).toBe(document.querySelector('[data-slot="app-shell"]'))
     expect(nav.nextElementSibling).toBeNull()
     for (const el of chain(nav)) expect(el.className).not.toMatch(/\b(fixed|sticky|absolute)\b/)
+  })
+
+  it("says what the count on a destination is", () => {
+    renderAt("/pozos")
+    const bar = document.querySelector<HTMLElement>('[data-slot="navigation-bar"]')!
+    expect(within(bar).getByRole("link", { name: /^Pozos\s?, 2 sin terminar$/ })).toBeVisible()
+    expect(within(bar).getByRole("link", { name: "Historial" })).toBeVisible()
   })
 
   it("puts the page's title in the app bar", () => {

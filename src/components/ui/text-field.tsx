@@ -22,7 +22,7 @@ type TextFieldProps = Omit<React.ComponentProps<"input">, "placeholder"> &
 type TextAreaFieldProps = Omit<React.ComponentProps<"textarea">, "placeholder"> & SharedProps
 
 const controlClass =
-  "peer min-w-0 flex-1 rounded-lg bg-transparent px-4 text-base outline-none placeholder:text-transparent focus:placeholder:text-muted-foreground/70 disabled:opacity-40"
+  "peer min-w-0 flex-1 rounded-lg bg-transparent px-4 text-base outline-none placeholder:text-transparent focus:placeholder:text-muted-foreground disabled:opacity-40"
 
 /**
  * Material's outlined text field: the label rests inside the empty field

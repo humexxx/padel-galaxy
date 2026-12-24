@@ -155,7 +155,7 @@ describe("<GroupMultiSelect />", () => {
 
     beforeEach(() => {
       window.matchMedia = ((query: string) => ({
-        matches: query === "(max-width: 639px)",
+        matches: query === "(max-width: 39.99rem)",
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       })) as unknown as typeof window.matchMedia

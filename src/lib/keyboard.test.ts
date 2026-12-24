@@ -72,6 +72,42 @@ describe("watchKeyboard", () => {
     expect(state()).toEqual(CLOSED)
   })
 
+  function shrinkWindow(height: number) {
+    Object.defineProperty(root, "clientHeight", { value: height, configurable: true })
+    resize(height)
+  }
+
+  it("doesn't take a shorter window for a keyboard", () => {
+    shrinkWindow(600)
+    focus("name")
+    expect(state()).toEqual(CLOSED)
+  })
+
+  it("notices a keyboard that shrinks the page instead of covering it", () => {
+    focus("name")
+    shrinkWindow(SCREEN - KEYBOARD)
+    expect(state()).toEqual(["open", "0px"])
+  })
+
+  it("remembers a keyboard that shrinks the page from one field to the next", () => {
+    focus("name")
+    shrinkWindow(SCREEN - KEYBOARD)
+    el("name").blur()
+    vi.advanceTimersByTime(60)
+    expect(state()).toEqual(CLOSED)
+    focus("courts")
+    expect(state()).toEqual(["open", "0px"])
+  })
+
+  it("takes the window as shorter when it stays so with no field in use", () => {
+    focus("name")
+    shrinkWindow(SCREEN - KEYBOARD)
+    el("name").blur()
+    vi.advanceTimersByTime(1000)
+    focus("name")
+    expect(state()).toEqual(CLOSED)
+  })
+
   it("notices the keyboard was dismissed while the field keeps its focus", () => {
     focus("name")
     resize(SCREEN - KEYBOARD)

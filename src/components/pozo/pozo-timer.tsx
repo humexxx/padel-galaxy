@@ -37,6 +37,8 @@ type Props = {
   alarm?: boolean
 }
 
+const HOUR = 3_600_000
+
 /**
  * Self-contained timer: owns its own `useNow` subscription so the 1 Hz tick
  * only re-renders THIS component, not the entire parent tree. Pulling the
@@ -112,7 +114,7 @@ export function PozoTimer({
     <section
       aria-label="Reloj"
       className={cn(
-        "relative rounded-[28px] transition-colors duration-500",
+        "@container relative rounded-[28px] transition-colors duration-500",
         ended
           ? "bg-destructive-container text-destructive-container-foreground"
           : warmup
@@ -149,7 +151,10 @@ export function PozoTimer({
                 setTimerAlarmEnabled(!alarmEnabled)
               }}
               aria-label={alarmEnabled ? "Silenciar alarma" : "Activar alarma"}
-              className={warmup ? "absolute top-3 right-3" : "-mr-2 sm:order-4"}
+              className={cn(
+                "after:absolute after:-inset-[5px] sm:after:-inset-[7px]",
+                warmup ? "absolute top-3 right-3" : "relative -mr-2 sm:order-4",
+              )}
             >
               {alarmEnabled ? <NotificationsIcon /> : <NotificationsOffIcon />}
             </Button>
@@ -166,7 +171,11 @@ export function PozoTimer({
               role="timer"
               className={cn(
                 "font-rounded leading-none font-medium tabular-nums",
-                warmup ? "my-3 text-[5.5rem] sm:text-9xl" : "text-[3.25rem]",
+                warmup
+                  ? "my-3 text-[min(5.5rem,32cqi)] sm:text-[min(8rem,32cqi)]/none"
+                  : remaining >= HOUR
+                    ? "text-[min(3.25rem,24cqi)] sm:text-[min(3.25rem,14cqi)]"
+                    : "text-[min(3.25rem,32cqi)] sm:text-[min(3.25rem,14cqi)]",
               )}
             >
               {formatDuration(remaining)}

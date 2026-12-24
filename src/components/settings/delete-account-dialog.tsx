@@ -39,6 +39,7 @@ export function DeleteAccountDialog({
 }) {
   const { user } = useAuth()
   const [confirmText, setConfirmText] = React.useState("")
+  const [left, setLeft] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
 
   const canDelete = confirmText.trim().toLowerCase() === email.toLowerCase()
@@ -46,7 +47,9 @@ export function DeleteAccountDialog({
   function handleOpenChange(next: boolean) {
     if (deleting) return
     onOpenChange(next)
-    if (!next) setConfirmText("")
+    if (next) return
+    setConfirmText("")
+    setLeft(false)
   }
 
   async function handleDelete() {
@@ -134,8 +137,20 @@ export function DeleteAccountDialog({
             <span className="font-medium wrap-anywhere text-foreground">{email}</span>
           </>
         }
+        error={
+          left && confirmText.trim() && !canDelete ? (
+            <span className="wrap-anywhere">No coincide con {email}</span>
+          ) : undefined
+        }
         value={confirmText}
-        onChange={(e) => setConfirmText(e.target.value)}
+        onChange={(e) => {
+          setConfirmText(e.target.value)
+          setLeft(false)
+        }}
+        onBlur={() => setLeft(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur()
+        }}
         disabled={deleting}
       />
     </ResponsiveDialog>

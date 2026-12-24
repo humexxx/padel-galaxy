@@ -24,6 +24,9 @@ const TYPING_TYPES = new Set([
 /** Shorter than any phone keyboard, taller than the browser's own bars. */
 const MIN_KEYBOARD_PX = 120
 
+/** How long a keyboard takes to go away once no field needs it. */
+const CLOSING_MS = 500
+
 /** Room left around the focused field once the page has shrunk. */
 const FIELD_MARGIN_PX = 24
 
@@ -63,10 +66,13 @@ export function watchKeyboard(win: Window = window): () => void {
   const doc = win.document
   const root = doc.documentElement
   let timer: number | null = null
+  let settling: number | undefined
   let revealed: Element | null = null
 
-  // Tallest the page has been at this width. Browsers that shrink the page
-  // for the keyboard, instead of covering it, are only noticeable from here.
+  // Tallest the page has been at this width since a field took the focus.
+  // Browsers that shrink the page for the keyboard, instead of covering it, are
+  // only noticeable from here. With no field in use there's no keyboard, so a
+  // shorter page is a shorter window (a split screen).
   let full = { width: root.clientWidth, height: root.clientHeight }
 
   /** The document has nowhere to scroll, so any offset is iOS's own pan. It
@@ -79,16 +85,21 @@ export function watchKeyboard(win: Window = window): () => void {
 
   function update() {
     const { clientWidth: width, clientHeight: height } = root
-    if (width !== full.width || height > full.height) full = { width, height }
+    const field = doc.activeElement
+    const wasOpen = root.dataset.keyboard === "open"
+    // Between one field and the next the keyboard is still up for a moment.
+    const idle = !isTypingTarget(field) && !wasOpen
+    if (idle || width !== full.width || height > full.height) {
+      full = { width, height }
+    }
     // Pinch-zoom shrinks the visual viewport too; the scale undoes that.
     const visible = vv!.height * vv!.scale
-    const field = doc.activeElement
     const open = isTypingTarget(field) && full.height - visible >= MIN_KEYBOARD_PX
 
     if (open) {
       const covered = `${Math.max(0, Math.round(height - visible))}px`
       const resized =
-        root.dataset.keyboard !== "open" ||
+        !wasOpen ||
         root.style.getPropertyValue("--keyboard") !== covered
       if (resized) {
         root.dataset.keyboard = "open"
@@ -101,6 +112,10 @@ export function watchKeyboard(win: Window = window): () => void {
       delete root.dataset.keyboard
       root.style.removeProperty("--keyboard")
       revealed = null
+      if (wasOpen) {
+        win.clearTimeout(settling)
+        settling = win.setTimeout(update, CLOSING_MS)
+      }
     }
     unpan()
   }
@@ -134,6 +149,7 @@ export function watchKeyboard(win: Window = window): () => void {
     doc.removeEventListener("focusout", updateSoon)
     doc.removeEventListener("visibilitychange", update)
     if (timer !== null) win.clearTimeout(timer)
+    win.clearTimeout(settling)
     delete root.dataset.keyboard
     root.style.removeProperty("--keyboard")
   }

@@ -1,57 +1,111 @@
 # Padel Galaxy
 
-App para gestionar pozos de pádel (americano/mexicano) en celular y desktop. Construida con **Next.js 16**, **TypeScript**, **Tailwind v4** y **shadcn/ui**. Persistencia en `localStorage`.
+App web para organizar pozos de pádel y llevar la agenda de clases. Se usa desde el celular, la tablet o la computadora, y se puede instalar como app.
 
-## Funcionalidades
+**En vivo:** https://padel-galaxy-1c7a2.web.app
 
-- **Login con shadcn `login-02`** y credenciales por env (`AUTH_EMAIL`, `AUTH_PASSWORD`, `AUTH_SECRET`). Cookie HMAC firmada + Proxy de Next 16 que protege todas las rutas.
-- **Crear pozo** con: cantidad de canchas, jugadores, partidos por jugador (default = `N - 1`), duración total, calentamiento, cálculo automático del tiempo por partido, algoritmo de emparejamiento y opción de repetir parejas.
-- **Tres algoritmos**: `balanced` (los que ganan vs los que ganan, equipos del mismo nivel), `random` (al azar), `snake` (el más fuerte con el más débil).
-- **Anti-repetición**: el algoritmo evita emparejar la misma pareja si está apagado el switch.
-- **Cronómetro grande**: calentamiento y tiempo total en cuenta regresiva.
-- **Resultados por ronda**: cargás games por equipo y el siguiente partido se arma con los resultados actuales.
-- **Podio** + tabla de posiciones (PG, GF, GC, DIF, Pts) al finalizar.
-- **Dark mode** con `next-themes`, mobile-first.
+## Qué hace
+
+- **Pozos americanos**: cada uno se anota solo y la pareja cambia en cada ronda.
+- **Pozos por parejas**: las parejas quedan fijas y juegan contra las demás.
+- **Ronda final opcional**: por parejas, 1.º contra 2.º por el título, 3.º contra 4.º, y así. En americano, los cuatro primeros juegan juntos, después los cuatro siguientes.
+- **Pozo en vivo**: calentamiento, reloj por ronda con alarma y carga de resultados desde varios teléfonos a la vez.
+- **Podio y tabla** al terminar, ordenada por games, partidos ganados o puntos.
+- **Grupos**: juntan varios pozos, con tabla acumulada y gráfico de evolución.
+- **Jugadores**: lista, ficha con estadísticas e invitación por email para vincular la cuenta.
+- **Clases**: agenda del profe, de 1 a 4 alumnos, con clases sueltas o packs de 3 y 5, y exportación al calendario del teléfono (`.ics`).
+
+### Quién ve qué
+
+| Rol | Acceso |
+|---|---|
+| Jugador | Los pozos en los que participa, sus grupos, su ficha y su historial |
+| Admin | Además, crea pozos y maneja Jugadores y Clases |
+| Superadmin | Además, ve todos los pozos y entra a `/admin`: invitar admins, cambiar roles y abrir o cerrar el registro |
+
+## Tecnología
+
+React 19, TypeScript y Vite 8, con React Router 7, Tailwind v4 y componentes estilo shadcn/ui sobre Base UI. El backend es Firebase: Auth (email o Google), Cloud Firestore y Hosting. No hay servidor propio: los permisos los controla [`firestore.rules`](firestore.rules).
 
 ## Desarrollo
 
+Hace falta Node 22.12 o más nuevo.
+
 ```bash
-npm install
+npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-Las credenciales por defecto están en `.env.local`:
+La app abre en http://localhost:3000. Antes, completá en `.env.local` las variables `VITE_FIREBASE_*` con la configuración web del proyecto (consola de Firebase → Configuración del proyecto).
 
+> **Ojo:** si `.env.local` apunta a `padel-galaxy-1c7a2`, lo que hagas en local se guarda en la base de producción. Para usar los emuladores, poné `VITE_USE_FIREBASE_EMULATORS=1` y levantalos con `firebase emulators:start --only auth,firestore` (necesita Java y `firebase-tools`).
+
+### Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` | Revisa los tipos y compila en `dist/` |
+| `npm run preview` | Sirve lo compilado |
+| `npm run lint` | ESLint |
+| `npm test` | Pruebas unitarias y de componentes |
+| `npm run test:rules` | Pruebas de las reglas de Firestore (Java y `firebase-tools`) |
+| `npm run test:e2e` | Pruebas de punta a punta con Playwright (Java, `firebase-tools` y Chromium) |
+
+Cómo preparar cada tipo de prueba está en [TESTING.md](TESTING.md).
+
+## Publicar
+
+Un push a `main` publica la app con GitHub Actions: primero corren las pruebas de las reglas, después las unitarias y la compilación. Si algo falla, no se publica. Cada pull request del mismo repositorio recibe una URL de prueba. Las pruebas de punta a punta no corren en CI.
+
+**Las reglas y los índices de Firestore no se publican solos.** Si cambian, hay que subirlos a mano, con una cuenta de servicio:
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS=/ruta/a/la/clave.json
+npm run deploy-rules
+node scripts/deploy-indexes.mjs
 ```
-AUTH_EMAIL=test@test.com
-AUTH_PASSWORD=test1234
-AUTH_SECRET=padel-galaxy-local-dev-secret
+
+### Dar permisos
+
+La persona tiene que haber entrado al menos una vez, y volver a iniciar sesión después del cambio. Usa la misma variable `GOOGLE_APPLICATION_CREDENTIALS`; con `--remove` se quita el permiso.
+
+```bash
+npm run set-admin -- persona@ejemplo.com
+node scripts/set-superadmin.mjs persona@ejemplo.com
 ```
+
+Los demás admins se pueden invitar desde `/admin`. Los emails de invitación los envía la extensión de Firebase "Trigger Email from Firestore", que lee la colección `mail`.
 
 ## Estructura
 
 ```
 src/
-├── app/
-│   ├── (app)/pozos/...   Rutas autenticadas
-│   ├── api/auth/...      Login / logout
-│   ├── login/            Login con login-02
-│   └── icon.svg          Favicon
+├── main.tsx, router.tsx   Arranque y rutas, con sus permisos
+├── routes/                Una página por ruta
 ├── components/
-│   ├── pozo/             Componentes de dominio (PozoView, MatchCard, Podium, ...)
-│   └── ui/               shadcn/ui
-├── hooks/
-│   ├── use-pozos.ts      useSyncExternalStore sobre localStorage
-│   └── use-now.ts        Reloj 1s para el cronómetro
-├── lib/
-│   ├── pozo/             Tipos, algoritmos, tabla, factory
-│   ├── auth.ts           HMAC + verificación
-│   └── storage.ts        Adaptador de localStorage
-└── proxy.ts              Auth middleware (Next 16 "proxy")
+│   ├── shell/             Marco de la app: barras, menú y scroll
+│   ├── pozo/              Crear, jugar y ver pozos y grupos
+│   ├── class/             Agenda de clases
+│   ├── player/, history/, settings/, admin/, landing/, login/
+│   └── ui/                Componentes base
+├── contexts/              Sesión y rol
+├── hooks/                 Datos en vivo de Firestore y estado de la interfaz
+└── lib/
+    ├── pozo/              Emparejamientos, tabla, creación y formato guardado
+    ├── storage.ts         Lectura y escritura de pozos
+    └── classes.ts, players.ts, groups.ts, calendar.ts…
+public/                    Íconos, manifest y service worker
+scripts/                   Tareas de administración y migraciones
+tests/rules/, e2e/         Pruebas de reglas y de punta a punta
 ```
 
-## Notas
+## Para tener en cuenta al tocar el código
 
-- La base de datos es local (`localStorage`). Las acciones disparan eventos `padel-galaxy:pozos-updated` para sincronizar entre tabs y componentes.
-- El algoritmo "balanced" usa una asignación tipo snake-draft por skill (wins + games_diff) y luego elige la mejor combinación de equipos minimizando: parejas repetidas, oponentes repetidos y diferencia de skill.
-- El "snake" prioriza poner al mejor con el peor en el mismo equipo.
+- **El documento no hace scroll.** Las barras son filas de una columna y solo se mueve `<main id="contenido">`. No las pases a `fixed` ni a `sticky` sobre el documento: en iOS quedaban en el medio de la pantalla. Ver [`app-shell.tsx`](src/components/shell/app-shell.tsx) y [`keyboard.ts`](src/lib/keyboard.ts).
+- **Los resultados se guardan de a uno**, en `scores.<matchId>`, para que dos teléfonos no se pisen. Todo cambio en `matches` tiene que pasar por `stampSchedule`, o las reglas lo rechazan. Ver [`codec.ts`](src/lib/pozo/codec.ts).
+- **Emparejamientos**: `balanced` cruza a los que vienen ganando entre sí, `random` sortea y `snake` junta al más fuerte con el más débil (solo en americano). Ver [`algorithms.ts`](src/lib/pozo/algorithms.ts).
+- **Cada clase es un documento.** Las de un pack comparten `packageId`, así cada una se mueve o se cancela sola.
+- **No es una app offline**: el service worker guarda la interfaz, no los datos.
+- Las dependencias se instalan con `npm`; CI usa `package-lock.json`.

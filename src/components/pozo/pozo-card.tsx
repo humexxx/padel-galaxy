@@ -61,7 +61,7 @@ export function PozoCard({ pozo, canEdit }: Props) {
             "font-rounded font-medium tabular-nums",
             // With hours the figures only fit a narrow card if they're smaller.
             // The padding makes up for it, so the height is always the same.
-            remaining >= HOUR ? "pt-3 text-[2.75rem] @sm:pt-0 @sm:text-[3.5rem]" : "text-[3.5rem]",
+            remaining >= HOUR ? "pt-3 text-[min(2.75rem,24cqi)] @sm:pt-0 @sm:text-[3.5rem]" : "text-[min(3.5rem,32cqi)]",
             "leading-none @xl:text-7xl",
           )}
         >

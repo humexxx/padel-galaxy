@@ -42,6 +42,9 @@ export function NavigationBar({ items, onReselect }: Props) {
               >
                 {item.label}
               </span>
+              {item.count !== undefined && (
+                <span className="sr-only">, {item.count} sin terminar</span>
+              )}
             </Link>
           </li>
         ))}
@@ -63,7 +66,7 @@ export function NavigationIcon({
   return (
     <span
       className={cn(
-        "relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-ring",
+        "relative flex h-8 w-14 max-w-full items-center justify-center rounded-full transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-ring",
         item.active
           ? "bg-secondary text-secondary-foreground"
           : "text-muted-foreground group-hover:bg-foreground/8 group-active:bg-foreground/12",
@@ -73,6 +76,7 @@ export function NavigationIcon({
       <item.icon className="size-6" filled={item.active} />
       {item.count !== undefined && (
         <span
+          aria-hidden
           className={cn(
             "absolute -top-0.5 left-1/2 ml-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-none font-medium text-destructive-foreground tabular-nums",
             badgeClassName,

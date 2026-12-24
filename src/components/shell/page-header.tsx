@@ -257,7 +257,6 @@ function SearchBar({
           type="button"
           variant="ghost"
           size="icon"
-          className="sm:size-10"
           aria-label="Borrar búsqueda"
           onClick={() => {
             onChange("")

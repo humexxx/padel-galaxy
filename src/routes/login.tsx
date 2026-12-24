@@ -28,6 +28,9 @@ export function LoginPage() {
 
   // Links here can be at the foot of a long page, and the scroll stays.
   React.useLayoutEffect(() => {
+    // Without this the focus stays on the link that is gone. Not on the first
+    // field: a phone's keyboard would cover the button for Google.
+    pageRef.current?.focus({ preventScroll: true })
     pageRef.current?.scrollIntoView()
   }, [])
 
@@ -52,7 +55,9 @@ export function LoginPage() {
   return (
     <main
       ref={pageRef}
-      className="flex min-h-svh flex-col pb-(--keyboard,0px) [--surface:var(--background)] md:justify-center md:p-6 md:pb-[calc(1.5rem+var(--keyboard,0px))] md:[--surface:var(--card)]"
+      tabIndex={-1}
+      aria-labelledby="page-title"
+      className="flex min-h-svh flex-col pb-(--keyboard,0px) [--surface:var(--background)] md:justify-center md:p-6 md:pb-[calc(1.5rem+var(--keyboard,0px))] md:[--surface:var(--card)] outline-none"
     >
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:grid md:max-w-[65rem] md:flex-none md:grid-cols-2 md:gap-x-12 md:rounded-[28px] md:bg-card md:p-9">
         <div className="flex flex-1 flex-col">
@@ -74,7 +79,10 @@ export function LoginPage() {
             </div>
           </div>
           <div aria-live="polite" className="md:mt-6">
-            <h1 className="text-[2rem] leading-10 text-balance lg:text-[2.75rem] lg:leading-13">
+            <h1
+              id="page-title"
+              className="text-[2rem] leading-10 text-balance lg:text-[2.75rem] lg:leading-13"
+            >
               {title}
             </h1>
             <p className="mt-2 text-base text-pretty text-muted-foreground">{subtitle}</p>

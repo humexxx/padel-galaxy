@@ -3,7 +3,6 @@ import {
   deleteDoc,
   doc,
   getDocs,
-  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -14,6 +13,7 @@ import {
 } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
+import { subscribeList, type OnList } from "@/lib/storage-list"
 
 const COLLECTION = "classes"
 
@@ -331,7 +331,7 @@ export function newClassId(): string {
 
 export function subscribeOwnerClasses(
   ownerId: string,
-  onData: (records: ClassRecord[]) => void,
+  onData: OnList<ClassRecord>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(
@@ -339,11 +339,7 @@ export function subscribeOwnerClasses(
     where("ownerId", "==", ownerId),
     orderBy("startsAt", "asc"),
   )
-  return onSnapshot(
-    q,
-    (snap) => onData(snap.docs.map((d) => d.data() as ClassRecord)),
-    onError,
-  )
+  return subscribeList(q, (d) => d.data() as ClassRecord, onData, onError)
 }
 
 /**
@@ -352,15 +348,11 @@ export function subscribeOwnerClasses(
  * cares about the agenda they organize.
  */
 export function subscribeAllClasses(
-  onData: (records: ClassRecord[]) => void,
+  onData: OnList<ClassRecord>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(collection(db, COLLECTION), orderBy("startsAt", "asc"))
-  return onSnapshot(
-    q,
-    (snap) => onData(snap.docs.map((d) => d.data() as ClassRecord)),
-    onError,
-  )
+  return subscribeList(q, (d) => d.data() as ClassRecord, onData, onError)
 }
 
 export type CreateClassPackageInput = {

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { normalizeName, type PlayerRecord } from "@/lib/players"
 
 const { roster } = vi.hoisted(() => ({
-  roster: { players: [] as unknown[], hydrated: true },
+  roster: { players: [] as unknown[], hydrated: true, unavailable: false },
 }))
 
 vi.mock("@/hooks/use-players", () => ({ usePlayers: () => roster }))
@@ -63,6 +63,7 @@ const search = () => screen.getByRole("searchbox", { name: "Buscar jugadores" })
 
 beforeEach(() => {
   roster.hydrated = true
+  roster.unavailable = false
   roster.players = [
     player("Óscar Paz", { linkedUid: "u1" }),
     player("Ana López", {
@@ -166,6 +167,13 @@ describe("/jugadores", () => {
       "/pozos/nuevo",
     )
     expect(screen.queryByRole("searchbox")).toBeNull()
+  })
+
+  it("doesn't call it empty when it couldn't be read", () => {
+    Object.assign(roster, { players: [], unavailable: true })
+    renderPage()
+    expect(screen.getByText("No pudimos cargar tus jugadores")).toBeVisible()
+    expect(screen.queryByText("Todavía no tenés jugadores")).toBeNull()
   })
 
   it("doesn't call it empty while it loads", () => {

@@ -1,5 +1,6 @@
 import * as React from "react"
 import { collection, doc } from "firebase/firestore"
+import { useBlocker } from "react-router"
 import { toast } from "sonner"
 
 import { addToCalendar } from "@/components/class/class-actions"
@@ -39,6 +40,8 @@ import {
 import { db } from "@/lib/firebase"
 import { scrollBehavior } from "@/lib/motion"
 import { createPlayer, findPlayerByName } from "@/lib/players"
+import { settlesWithin } from "@/lib/settle"
+import { ACTION_TOAST_MS } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
 const STUDENT_COUNTS = Array.from({ length: MAX_STUDENTS }, (_, i) => ({
@@ -84,6 +87,14 @@ export function ClassForm({ open, onOpenChange, editing, classes, onSaved }: Pro
   const [showProblems, setShowProblems] = React.useState(false)
   const [discarding, setDiscarding] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
+  // The phone's back gesture leaves the page, form and all.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      open &&
+      !saving &&
+      hasChanged(draft, initial) &&
+      currentLocation.pathname !== nextLocation.pathname,
+  )
   const studentsRef = React.useRef<HTMLDivElement>(null)
   const daysRef = React.useRef<HTMLElement>(null)
 
@@ -145,34 +156,40 @@ export function ClassForm({ open, onOpenChange, editing, classes, onSaved }: Pro
   }
 
   /** Turn each place into a real /players record, creating the ones typed
-   *  fresh. Same resolution the pozo form does. */
-  async function resolveStudents(ownerId: string): Promise<ClassStudent[]> {
+   *  fresh. Same resolution the pozo form does. Their writes are handed back
+   *  unawaited: without a connection they don't end, and the class has to be
+   *  queued behind them. */
+  function resolveStudents(ownerId: string) {
     // Typed names reuse only your own players: a namesake in another
     // organizer's roster is someone else.
     const ownRoster = roster.filter((r) => r.ownerId === ownerId)
-    return Promise.all(
-      students.map(async (student) => {
-        const name = student.name.trim()
-        if (student.id) return { id: student.id, name }
-        const existing = findPlayerByName(ownRoster, name)
-        if (existing) return { id: existing.id, name: existing.name }
-        const id = doc(collection(db, "players")).id
-        await createPlayer({ id, ownerId, name })
-        return { id, name }
-      }),
-    )
+    const created: Promise<unknown>[] = []
+    const resolved = students.map((student): ClassStudent => {
+      const name = student.name.trim()
+      if (student.id) return { id: student.id, name }
+      const existing = findPlayerByName(ownRoster, name)
+      if (existing) return { id: existing.id, name: existing.name }
+      const id = doc(collection(db, "players")).id
+      created.push(createPlayer({ id, ownerId, name }))
+      return { id, name }
+    })
+    return { resolved, created }
   }
 
   async function saveEdit(record: ClassRecord, ownerId: string) {
     const [startsAt] = sessionStartsFromDays(days)
-    const resolved = await resolveStudents(ownerId)
-    await updateClass(record.id, { startsAt, students: resolved, notes: notes.trim() || null })
+    const { resolved, created } = resolveStudents(ownerId)
+    await Promise.all([
+      updateClass(record.id, { startsAt, students: resolved, notes: notes.trim() || null }),
+      ...created,
+    ])
     const before = {
       startsAt: record.startsAt,
       students: record.students,
       notes: record.notes,
     }
     toast.success("Clase actualizada", {
+      duration: ACTION_TOAST_MS,
       action: {
         label: "Deshacer",
         onClick: () => {
@@ -187,14 +204,19 @@ export function ClassForm({ open, onOpenChange, editing, classes, onSaved }: Pro
   }
 
   async function book(ownerId: string) {
-    const records = await createClassPackage({
-      ownerId,
-      students: await resolveStudents(ownerId),
-      packageType,
-      startsAt: sessionStartsFromDays(days),
-      notes,
-    })
+    const { resolved, created } = resolveStudents(ownerId)
+    const [records] = await Promise.all([
+      createClassPackage({
+        ownerId,
+        students: resolved,
+        packageType,
+        startsAt: sessionStartsFromDays(days),
+        notes,
+      }),
+      ...created,
+    ])
     toast.success(sessionCount === 1 ? "Clase agendada" : `${sessionCount} clases agendadas`, {
+      duration: ACTION_TOAST_MS,
       action: { label: "Agregar al calendario", onClick: () => addToCalendar(records) },
     })
     return records[0]
@@ -212,14 +234,27 @@ export function ClassForm({ open, onOpenChange, editing, classes, onSaved }: Pro
       toast.error("Tenés que iniciar sesión")
       return
     }
+    const reportError = (err: unknown) => {
+      console.error("Error saving class:", err)
+      toast.error(editing ? "No se pudo guardar la clase" : "No se pudo agendar la clase")
+    }
     setSaving(true)
     try {
-      const saved = editing ? await saveEdit(editing, user.uid) : await book(user.uid)
+      const work = editing ? saveEdit(editing, user.uid) : book(user.uid)
+      if (!(await settlesWithin(work))) {
+        onOpenChange(false)
+        const waiting = toast.warning("La clase todavía no se guardó", {
+          description: "Se guarda sola cuando vuelva la conexión. No cierres la app.",
+          duration: 10_000,
+        })
+        work.catch(reportError).finally(() => toast.dismiss(waiting))
+        return
+      }
+      const saved = await work
       onOpenChange(false)
       onSaved?.(saved)
     } catch (err) {
-      console.error("Error saving class:", err)
-      toast.error(editing ? "No se pudo guardar la clase" : "No se pudo agendar la clase")
+      reportError(err)
     } finally {
       setSaving(false)
     }
@@ -359,8 +394,11 @@ export function ClassForm({ open, onOpenChange, editing, classes, onSaved }: Pro
       </form>
 
       <ResponsiveConfirm
-        open={discarding}
-        onOpenChange={setDiscarding}
+        open={discarding || blocker.state === "blocked"}
+        onOpenChange={(next) => {
+          setDiscarding(next)
+          if (!next) blocker.reset?.()
+        }}
         title={isEdit ? "¿Descartar los cambios?" : "¿Descartar la clase?"}
         cancelLabel="Seguir editando"
         actions={[
@@ -369,7 +407,8 @@ export function ClassForm({ open, onOpenChange, editing, classes, onSaved }: Pro
             destructive: true,
             onSelect: () => {
               setDiscarding(false)
-              onOpenChange(false)
+              if (blocker.state === "blocked") blocker.proceed()
+              else onOpenChange(false)
             },
           },
         ]}

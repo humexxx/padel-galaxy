@@ -58,6 +58,7 @@ export function ChoiceTiles<T extends string>({
           className={cn(
             "group/tile relative flex min-w-0 flex-col not-data-disabled:cursor-pointer items-center gap-3 rounded-[4px] bg-card px-2 py-4 text-center text-muted-foreground transition-[background-color,border-radius] duration-200 outline-none select-none",
             "not-data-checked:hover:bg-[color-mix(in_srgb,var(--foreground)_5%,var(--card))] data-checked:hover:bg-[color-mix(in_srgb,var(--secondary-foreground)_5%,var(--secondary))]",
+            "not-data-disabled:not-data-checked:active:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--card))] not-data-disabled:data-checked:active:bg-[color-mix(in_srgb,var(--secondary-foreground)_10%,var(--secondary))]",
             "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
             joined
               ? "first-of-type:rounded-tl-[20px] last-of-type:rounded-tr-[20px]"

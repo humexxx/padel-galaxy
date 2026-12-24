@@ -12,6 +12,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  type QueryDocumentSnapshot,
   type Unsubscribe,
 } from "firebase/firestore"
 
@@ -24,6 +25,7 @@ import {
   type StoredPozo,
 } from "@/lib/pozo/codec"
 import type { Match, Pozo } from "@/lib/pozo/types"
+import { subscribeList, type OnList } from "@/lib/storage-list"
 
 const COLLECTION = "pozos"
 const DELETE = deleteField()
@@ -32,9 +34,13 @@ function pozoDoc(id: string) {
   return doc(db, COLLECTION, id)
 }
 
+function readPozo(d: QueryDocumentSnapshot): Pozo {
+  return decodePozo(d.data() as StoredPozo)
+}
+
 export function subscribeUserPozos(
   ownerId: string,
-  onData: (pozos: Pozo[]) => void,
+  onData: OnList<Pozo>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(
@@ -42,13 +48,7 @@ export function subscribeUserPozos(
     where("ownerId", "==", ownerId),
     orderBy("createdAt", "desc"),
   )
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))
-    },
-    onError,
-  )
+  return subscribeList(q, readPozo, onData, onError)
 }
 
 /**
@@ -58,7 +58,7 @@ export function subscribeUserPozos(
  */
 export function subscribeParticipantPozos(
   uid: string,
-  onData: (pozos: Pozo[]) => void,
+  onData: OnList<Pozo>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(
@@ -66,13 +66,7 @@ export function subscribeParticipantPozos(
     where("linkedUids", "array-contains", uid),
     orderBy("createdAt", "desc"),
   )
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))
-    },
-    onError,
-  )
+  return subscribeList(q, readPozo, onData, onError)
 }
 
 /**
@@ -83,17 +77,11 @@ export function subscribeParticipantPozos(
  * error on the first non-owned doc.
  */
 export function subscribeAllPozos(
-  onData: (pozos: Pozo[]) => void,
+  onData: OnList<Pozo>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(collection(db, COLLECTION), orderBy("createdAt", "desc"))
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))
-    },
-    onError,
-  )
+  return subscribeList(q, readPozo, onData, onError)
 }
 
 /**
@@ -101,20 +89,14 @@ export function subscribeAllPozos(
  * doesn't pull every finished pozo in the system on each page.
  */
 export function subscribeActivePozos(
-  onData: (pozos: Pozo[]) => void,
+  onData: OnList<Pozo>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(
     collection(db, COLLECTION),
     where("status", "in", ["draft", "warmup", "playing"]),
   )
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))
-    },
-    onError,
-  )
+  return subscribeList(q, readPozo, onData, onError)
 }
 
 /**

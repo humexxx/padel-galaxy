@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Link } from "react-router"
 
-import { GroupIcon, SearchIcon } from "@/components/icons"
+import { ErrorIcon, GroupIcon, SearchIcon } from "@/components/icons"
 import { useAddressSearch } from "@/components/history/use-address-search"
 import { PageContainer } from "@/components/page-container"
 import { shortDate } from "@/components/player/history"
@@ -31,7 +31,7 @@ const STATES: { value: AccountState; label: string }[] = [
 ]
 
 export function JugadoresPage() {
-  const { players, hydrated } = usePlayers()
+  const { players, hydrated, unavailable } = usePlayers()
   // Another page's search box can send them here with something to look for.
   const [search, setSearch] = useAddressSearch("roster-search")
   const [state, setState] = useRememberedState<AccountState | null>("roster-state", null)
@@ -45,6 +45,19 @@ export function JugadoresPage() {
   const sections = React.useMemo(() => (narrowed ? [] : groupByLetter(shown)), [shown, narrowed])
 
   const results = shown.length === 1 ? "1 jugador" : `${shown.length} jugadores`
+
+  if (unavailable && players.length === 0) {
+    return (
+      <PageContainer>
+        <PageHeader title="Jugadores" />
+        <div role="status">
+          <EmptyState icon={ErrorIcon} title="No pudimos cargar tus jugadores">
+            Revisá la conexión y volvé a intentar.
+          </EmptyState>
+        </div>
+      </PageContainer>
+    )
+  }
 
   if (hydrated && players.length === 0) {
     return (

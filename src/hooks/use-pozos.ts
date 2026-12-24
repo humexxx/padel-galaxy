@@ -23,6 +23,7 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
   const { user, isSuperAdmin } = useAuth()
   const [pozos, setPozos] = React.useState<Pozo[]>([])
   const [hydrated, setHydrated] = React.useState(false)
+  const [known, setKnown] = React.useState(false)
 
   React.useEffect(() => {
     if (!user) {
@@ -37,12 +38,14 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
     if (isSuperAdmin) {
       const subscribe = activeOnly ? subscribeActivePozos : subscribeAllPozos
       return subscribe(
-        (list) => {
+        (list, known = true) => {
           setPozos(list)
+          setKnown(known)
           setHydrated(true)
         },
         (err) => {
           console.error("usePozos subscription error:", err)
+          setKnown(false)
           setHydrated(true)
         },
       )
@@ -55,6 +58,8 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
     let participant: Pozo[] = []
     let ownedReady = false
     let participantReady = false
+    let ownedKnown = false
+    let participantKnown = false
     const flush = () => {
       const byId = new Map<string, Pozo>()
       for (const p of owned) byId.set(p.id, p)
@@ -63,12 +68,14 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
         (a, b) => b.createdAt - a.createdAt,
       )
       setPozos(merged)
+      setKnown(ownedKnown && participantKnown)
       if (ownedReady && participantReady) setHydrated(true)
     }
     const unsubOwned = subscribeUserPozos(
       user.uid,
-      (list) => {
+      (list, known = true) => {
         owned = list
+        ownedKnown = known
         ownedReady = true
         flush()
       },
@@ -76,14 +83,16 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
         // Don't hang hydration if the owner query fails — show whatever
         // the participant query gave us.
         console.error("subscribeUserPozos failed:", err)
+        ownedKnown = false
         ownedReady = true
         flush()
       },
     )
     const unsubParticipant = subscribeParticipantPozos(
       user.uid,
-      (list) => {
+      (list, known = true) => {
         participant = list
+        participantKnown = known
         participantReady = true
         flush()
       },
@@ -92,6 +101,7 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
         // query is denied, log it and treat the participant set as empty
         // so the empty-state hint can still render.
         console.error("subscribeParticipantPozos failed:", err)
+        participantKnown = false
         participantReady = true
         flush()
       },
@@ -102,7 +112,10 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
     }
   }, [user, isSuperAdmin, activeOnly])
 
-  return { pozos, hydrated }
+  // Empty, but not because there are none: they couldn't be read.
+  const unavailable = Boolean(user) && hydrated && !known && pozos.length === 0
+
+  return { pozos, hydrated, known, unavailable }
 }
 
 function conflictDescription({

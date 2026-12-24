@@ -5,6 +5,7 @@ import { toast } from "sonner"
 
 import { CloseIcon } from "@/components/icons"
 import { Button } from "@/components/ui/button"
+import { BackCloses } from "@/components/ui/dialog"
 import { TapShield } from "@/components/ui/tap-shield"
 import { useStatusBarColor } from "@/hooks/use-status-bar-color"
 import { cn } from "@/lib/utils"
@@ -132,6 +133,7 @@ function FullScreenContent({ className, children, ...props }: DialogPrimitive.Po
         <ClearSnackbars />
         <PageStatusBar />
         <TapShield />
+        <BackCloses />
         {children}
       </DialogPrimitive.Popup>
       {/* The colour for iOS at the bottom edge, as in SheetContent: that of

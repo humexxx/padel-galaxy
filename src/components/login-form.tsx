@@ -97,7 +97,7 @@ export function LoginForm({ mode, onModeChange, submitRef, className }: Props) {
         type="email"
         label="Email"
         inputMode="email"
-        autoComplete={signup ? "email" : "username"}
+        autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}

@@ -53,7 +53,7 @@ export function DayCalendar({ todayKey, marks, ...props }: Props) {
         weekdays: "flex",
         weekday: "flex h-8 flex-1 items-center justify-center text-xs font-medium text-muted-foreground select-none",
         week: "flex w-full",
-        day: "aspect-square w-full p-0 select-none sm:aspect-auto sm:h-10",
+        day: "aspect-square w-full p-0 select-none sm:aspect-auto sm:h-10 sm:pointer-coarse:h-12 sm:pointer-coarse:py-1",
       }}
       {...props}
     />
@@ -83,7 +83,7 @@ function Day({
     <button
       ref={ref}
       className={cn(
-        "relative flex size-full items-center justify-center rounded-full text-base tabular-nums ring-offset-2 ring-offset-card transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:mx-auto sm:w-10 sm:text-sm",
+        "relative flex size-full items-center justify-center rounded-full text-base tabular-nums ring-offset-2 ring-offset-card transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:mx-auto sm:w-10 sm:text-sm sm:pointer-coarse:after:absolute sm:pointer-coarse:after:inset-x-0 sm:pointer-coarse:after:-inset-y-1",
         modifiers.selected
           ? "bg-primary font-medium text-primary-foreground"
           : "enabled:hover:bg-foreground/8 enabled:active:bg-foreground/12",

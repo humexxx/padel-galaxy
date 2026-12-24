@@ -12,7 +12,7 @@ Cuatro capas, de más rápida a más cara de mantener:
 
 ## Capas 1-3: `npm test`
 
-Corre todo lo que no necesita emulators ni browsers. **90 tests** en ~3s.
+Corre todo lo que no necesita emulators ni browsers. Más de 900 tests en unos 15 segundos.
 
 ```bash
 npm test          # one-shot
@@ -108,21 +108,6 @@ corrida arranca fresca.
 
 ## CI
 
-Los tests de capa 1-3 corren en cualquier máquina con Node. Para que
-**rules + E2E** corran en CI necesitás:
+En cada push a `main` y en cada pull request, GitHub Actions corre las pruebas de las reglas (`npm run test:rules`), las capas 1 a 3 (`npm test`) y la compilación. Si algo falla, no se publica. Las E2E no corren en CI.
 
-```yaml
-# .github/workflows/test.yml (ejemplo)
-- uses: actions/setup-java@v4
-  with: { java-version: "17", distribution: "temurin" }
-- uses: actions/setup-node@v4
-  with: { node-version: "24" }
-- run: npm ci
-- run: npx playwright install --with-deps chromium
-- run: npm test
-- run: npm run test:rules
-- run: npm run test:e2e
-```
-
-Total tiempo esperado: ~3s (test) + ~30s (rules) + ~90s (E2E con cold-start
-de los emulators) ≈ **2 min** end-to-end.
+`src/pinned-bars.test.ts` frena la publicación si algún archivo vuelve a fijar una barra a la pantalla (ver [AGENTS.md](AGENTS.md)).

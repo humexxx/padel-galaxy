@@ -81,8 +81,13 @@ export function NavigationRail({ items, onReselect, expanded, className }: Props
           >
             {item.label}
           </span>
+          {item.count !== undefined && (
+            <span className="sr-only">, {item.count} sin terminar</span>
+          )}
           {expanded && item.count !== undefined && (
-            <span className="ml-auto text-xs tabular-nums">{item.count}</span>
+            <span aria-hidden className="ml-auto text-xs tabular-nums">
+              {item.count}
+            </span>
           )}
         </Link>
       ))}
@@ -98,7 +103,7 @@ const CREATE: Record<string, { label: string; to: string }> = {
 
 function createClass(expanded: boolean) {
   return cn(
-    "flex h-14 shrink-0 items-center rounded-2xl bg-surface-bright text-sm font-medium whitespace-nowrap text-foreground shadow-elevation-1 transition-shadow outline-none hover:shadow-elevation-2 focus-visible:ring-2 focus-visible:ring-ring",
+    "state-layer flex h-14 shrink-0 items-center rounded-2xl bg-surface-bright text-sm font-medium whitespace-nowrap text-foreground shadow-elevation-1 transition-shadow outline-none hover:shadow-elevation-2 focus-visible:ring-2 focus-visible:ring-ring",
     expanded
       ? "mb-4 gap-3 self-start pr-6 pl-4"
       : "mx-auto mb-3 w-14 justify-center short:mb-1 short:size-12",

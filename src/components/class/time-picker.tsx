@@ -132,9 +132,9 @@ function TimeGrid({
                     aria-pressed={time === value}
                     onClick={() => onPick(time, dayCount > 1 && everyDay)}
                     className={cn(
-                      "h-12 scroll-my-24 rounded-xl text-base tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:text-sm",
+                      "h-12 scroll-my-24 rounded-xl text-base tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:h-10 sm:text-sm pointer-coarse:h-12",
                       time === value
-                        ? "bg-primary font-medium text-primary-foreground"
+                        ? "bg-primary font-medium text-primary-foreground focus-visible:ring-primary-foreground"
                         : "bg-card hover:bg-secondary/60 active:bg-secondary sm:bg-muted",
                     )}
                   >

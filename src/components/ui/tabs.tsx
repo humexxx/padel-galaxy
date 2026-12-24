@@ -1,58 +1,57 @@
-"use client"
-
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-function Tabs({
-  className,
-  orientation = "horizontal",
-  ...props
-}: TabsPrimitive.Root.Props) {
+function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) {
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
       data-orientation={orientation}
-      className={cn(
-        "group/tabs flex gap-2 data-horizontal:flex-col",
-        className
-      )}
+      className={cn("group/tabs flex data-horizontal:flex-col", className)}
       {...props}
     />
   )
 }
 
-// `default` is a segmented control (a pill track, the active segment tonal);
-// `line` is Material's primary tabs with an underline indicator.
-const tabsListVariants = cva(
-  "group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
-  {
-    variants: {
-      variant: {
-        default:
-          "rounded-full bg-muted p-1 group-data-horizontal/tabs:h-12 sm:group-data-horizontal/tabs:h-10",
-        line: "gap-1 border-b bg-transparent group-data-horizontal/tabs:h-12",
-      },
+// `default` is Material's primary tabs: they switch between the parts of a
+// screen. `connected` is its connected button group: it changes how one
+// part is shown (a period, a way to count), so it reads as a control.
+// On phones the first kind goes from edge to edge: its negative margin
+// matches the page's side padding.
+const tabsListVariants = cva("group/tabs-list flex w-full", {
+  variants: {
+    variant: {
+      default: "h-12 border-b max-sm:-mx-4 max-sm:w-[calc(100%+2rem)]",
+      connected: "h-10 gap-0.5",
     },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-)
+  },
+  defaultVariants: { variant: "default" },
+})
 
 function TabsList({
   className,
   variant = "default",
+  children,
   ...props
 }: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      className={cn("relative", tabsListVariants({ variant }), className)}
       {...props}
-    />
+    >
+      {children}
+      {variant === "default" && (
+        <TabsPrimitive.Indicator
+          renderBeforeHydration={false}
+          className="absolute bottom-0 left-0 h-[3px] w-(--active-tab-width) translate-x-(--active-tab-left) px-[calc((var(--active-tab-width)-3rem)/2)] transition-[translate,width] duration-300 ease-[cubic-bezier(0.05,0.7,0.1,1)]"
+        >
+          <span className="block h-full w-12 rounded-t-full bg-primary" />
+        </TabsPrimitive.Indicator>
+      )}
+    </TabsPrimitive.List>
   )
 }
 
@@ -61,10 +60,10 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-full flex-1 items-center justify-center gap-1.5 px-4 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "group-data-[variant=default]/tabs-list:rounded-full group-data-[variant=default]/tabs-list:data-active:bg-card group-data-[variant=default]/tabs-list:data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-elevation-1 dark:group-data-[variant=default]/tabs-list:data-active:bg-secondary dark:group-data-[variant=default]/tabs-list:data-active:text-secondary-foreground dark:group-data-[variant=default]/tabs-list:data-active:shadow-none",
-        "group-data-[variant=line]/tabs-list:data-active:text-primary after:absolute after:inset-x-4 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-primary after:opacity-0 after:transition-opacity group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
-        className
+        "relative inline-flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-[color,background-color,border-radius] duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1.125rem]",
+        "group-data-[variant=default]/tabs-list:sm:min-w-32 group-data-[variant=default]/tabs-list:sm:flex-none group-data-[variant=default]/tabs-list:sm:px-6 group-data-[variant=default]/tabs-list:hover:bg-foreground/5 group-data-[variant=default]/tabs-list:active:bg-foreground/10 group-data-[variant=default]/tabs-list:data-active:text-primary",
+        "group-data-[variant=connected]/tabs-list:rounded-lg group-data-[variant=connected]/tabs-list:bg-muted group-data-[variant=connected]/tabs-list:first:rounded-l-[20px] group-data-[variant=connected]/tabs-list:last:rounded-r-[20px] group-data-[variant=connected]/tabs-list:hover:bg-muted/70 group-data-[variant=connected]/tabs-list:data-active:rounded-[20px] group-data-[variant=connected]/tabs-list:data-active:bg-secondary group-data-[variant=connected]/tabs-list:data-active:hover:bg-secondary group-data-[variant=connected]/tabs-list:data-active:text-secondary-foreground",
+        className,
       )}
       {...props}
     />

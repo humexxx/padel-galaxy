@@ -55,4 +55,3 @@ src/
 - La base de datos es local (`localStorage`). Las acciones disparan eventos `padel-galaxy:pozos-updated` para sincronizar entre tabs y componentes.
 - El algoritmo "balanced" usa una asignación tipo snake-draft por skill (wins + games_diff) y luego elige la mejor combinación de equipos minimizando: parejas repetidas, oponentes repetidos y diferencia de skill.
 - El "snake" prioriza poner al mejor con el peor en el mismo equipo.
-- Reemplazá `public/login-bg.svg` y `src/app/icon.svg` por tus assets reales si querés tus propias imágenes.

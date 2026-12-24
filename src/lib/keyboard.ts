@@ -1,21 +1,31 @@
 /**
- * Phones only: while a text field has focus the on-screen keyboard is up,
- * and iOS positions `fixed`/`sticky` bottom bars against a viewport the
- * keyboard has panned. On dismissal WebKit intermittently fails to reset
- * that viewport (WebKit bugs 297779 and 254861), leaving the bars painted —
- * and hit-tested — halfway up the screen, over a score input, until the
- * next scroll.
+ * Publishes the on-screen keyboard on <html>:
  *
- * So the bars step aside while typing: `data-keyboard="open"` on <html>
- * drives the CSS that hides the navigation bar and un-sticks the action
- * bar. When the keyboard closes, a one-pixel scroll nudge makes WebKit
- * recompute the fixed/sticky layers in case it left them stale.
+ *   data-keyboard="open"   while it really covers part of the page
+ *   --keyboard: 370px      how much it covers (unset otherwise)
+ *
+ * "Really" is the point. It is measured from the viewport, never assumed
+ * because a field has focus: a field keeps its focus with no keyboard on
+ * screen after Android's back gesture, with a physical keyboard, or when
+ * the app comes back from the background. A layout that trusts focus stays
+ * in its typing shape then, with the bottom bars missing or adrift.
+ *
+ * Meant for the app shell, where the document itself never scrolls. That is
+ * what lets it undo the other half of the problem: to reveal a field iOS
+ * pans the whole page under the keyboard and doesn't always pan it back
+ * (WebKit bugs 254861 and 297779).
  */
 
 const TYPING_TYPES = new Set([
   "text", "search", "email", "number", "tel", "url", "password",
   "date", "datetime-local", "month", "time", "week",
 ])
+
+/** Shorter than any phone keyboard, taller than the browser's own bars. */
+const MIN_KEYBOARD_PX = 120
+
+/** Room left around the focused field once the page has shrunk. */
+const FIELD_MARGIN_PX = 24
 
 export function isTypingTarget(el: Element | null): boolean {
   if (!el) return false
@@ -26,73 +36,105 @@ export function isTypingTarget(el: Element | null): boolean {
   return el instanceof HTMLElement && el.isContentEditable
 }
 
-/** One pixel down and back: the cheapest way to make WebKit re-place
- *  fixed and sticky layers without the user noticing. */
-export function nudgeScroll(win: Window = window): void {
-  win.requestAnimationFrame(() => {
-    const { scrollX, scrollY } = win
-    win.scrollTo(scrollX, scrollY + 1)
-    win.scrollTo(scrollX, scrollY)
-  })
+function closestScroller(el: Element, win: Window): Element | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = win.getComputedStyle(p)
+    if ((overflowY === "auto" || overflowY === "scroll") && p.scrollHeight > p.clientHeight) {
+      return p
+    }
+  }
+  return null
 }
 
-// Moving between fields fires focusout then focusin. Waiting this long
-// before calling the keyboard closed keeps the bars from flickering back
-// in between, and lets iOS finish sliding the keyboard away.
-const CLOSE_DELAY_MS = 250
+function reveal(el: Element, win: Window) {
+  const scroller = closestScroller(el, win)
+  if (!scroller) return
+  const field = el.getBoundingClientRect()
+  const view = scroller.getBoundingClientRect()
+  const below = field.bottom + FIELD_MARGIN_PX - view.bottom
+  const above = view.top + FIELD_MARGIN_PX - field.top
+  if (below > 0) scroller.scrollTop += below
+  else if (above > 0) scroller.scrollTop -= above
+}
 
 export function watchKeyboard(win: Window = window): () => void {
+  const vv = win.visualViewport
+  if (!vv) return () => undefined
   const doc = win.document
   const root = doc.documentElement
-  let closeTimer: number | null = null
+  let timer: number | null = null
+  let revealed: Element | null = null
 
-  const isOpen = () => root.dataset.keyboard === "open"
+  // Tallest the page has been at this width. Browsers that shrink the page
+  // for the keyboard, instead of covering it, are only noticeable from here.
+  let full = { width: root.clientWidth, height: root.clientHeight }
 
-  function open() {
-    if (closeTimer !== null) {
-      win.clearTimeout(closeTimer)
-      closeTimer = null
+  /** The document has nowhere to scroll, so any offset is iOS's own pan. It
+   *  comes a moment after the keyboard, and Safari tells the document about
+   *  it well before the visual viewport. */
+  function unpan() {
+    if (vv!.scale > 1.01) return
+    if (vv!.offsetTop > 0 || win.scrollY > 0) win.scrollTo(0, 0)
+  }
+
+  function update() {
+    const { clientWidth: width, clientHeight: height } = root
+    if (width !== full.width || height > full.height) full = { width, height }
+    // Pinch-zoom shrinks the visual viewport too; the scale undoes that.
+    const visible = vv!.height * vv!.scale
+    const field = doc.activeElement
+    const open = isTypingTarget(field) && full.height - visible >= MIN_KEYBOARD_PX
+
+    if (open) {
+      const covered = `${Math.max(0, Math.round(height - visible))}px`
+      const resized =
+        root.dataset.keyboard !== "open" ||
+        root.style.getPropertyValue("--keyboard") !== covered
+      if (resized) {
+        root.dataset.keyboard = "open"
+        root.style.setProperty("--keyboard", covered)
+      }
+      // Once per field: from there on the user can scroll away from it.
+      if (resized || field !== revealed) reveal(field!, win)
+      revealed = field
+    } else {
+      delete root.dataset.keyboard
+      root.style.removeProperty("--keyboard")
+      revealed = null
     }
-    root.dataset.keyboard = "open"
+    unpan()
   }
 
-  function close() {
-    closeTimer = null
-    if (isTypingTarget(doc.activeElement)) return
-    if (!isOpen()) return
-    delete root.dataset.keyboard
-    nudgeScroll(win)
+  // Moving between fields blurs one before focusing the next. Looking a
+  // task later sees where focus landed, and also lets the tap that caused
+  // the blur reach its button before anything moves.
+  function updateSoon() {
+    if (timer !== null) win.clearTimeout(timer)
+    timer = win.setTimeout(() => {
+      timer = null
+      update()
+    }, 0)
   }
 
-  function onFocusIn(e: FocusEvent) {
-    if (isTypingTarget(e.target as Element)) open()
-  }
-
-  function onFocusOut() {
-    if (closeTimer !== null) win.clearTimeout(closeTimer)
-    closeTimer = win.setTimeout(close, CLOSE_DELAY_MS)
-  }
-
-  // The keyboard can also go away without a blur (iOS "Done", or the app
-  // coming back from the background). Once the visual viewport is back to
-  // full height, heal whatever offset WebKit left behind.
-  const vv = win.visualViewport
-  function onViewportResize() {
-    if (!vv) return
-    const full = vv.height >= win.innerHeight - 4
-    if (full && vv.offsetTop !== 0) nudgeScroll(win)
-  }
-
-  doc.addEventListener("focusin", onFocusIn)
-  doc.addEventListener("focusout", onFocusOut)
-  vv?.addEventListener("resize", onViewportResize)
-  if (isTypingTarget(doc.activeElement)) open()
+  vv.addEventListener("resize", update)
+  vv.addEventListener("scroll", update)
+  win.addEventListener("scroll", unpan, { passive: true })
+  win.addEventListener("pageshow", update)
+  doc.addEventListener("focusin", updateSoon)
+  doc.addEventListener("focusout", updateSoon)
+  doc.addEventListener("visibilitychange", update)
+  update()
 
   return () => {
-    doc.removeEventListener("focusin", onFocusIn)
-    doc.removeEventListener("focusout", onFocusOut)
-    vv?.removeEventListener("resize", onViewportResize)
-    if (closeTimer !== null) win.clearTimeout(closeTimer)
+    vv.removeEventListener("resize", update)
+    vv.removeEventListener("scroll", update)
+    win.removeEventListener("scroll", unpan)
+    win.removeEventListener("pageshow", update)
+    doc.removeEventListener("focusin", updateSoon)
+    doc.removeEventListener("focusout", updateSoon)
+    doc.removeEventListener("visibilitychange", update)
+    if (timer !== null) win.clearTimeout(timer)
     delete root.dataset.keyboard
+    root.style.removeProperty("--keyboard")
   }
 }

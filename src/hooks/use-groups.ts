@@ -25,11 +25,16 @@ export function useGroups() {
     // are labels the organizers share, and an admin opening a colleague's
     // pozo has to see (and keep) its group. Rules allow `isAdmin` reads.
     if (isAdmin) {
-      const unsub = subscribeAllGroups((list) => {
-        setGroups(list)
-        setHydrated(true)
-      })
-      return unsub
+      return subscribeAllGroups(
+        (list) => {
+          setGroups(list)
+          setHydrated(true)
+        },
+        (err) => {
+          console.error("subscribeAllGroups failed:", err)
+          setHydrated(true)
+        },
+      )
     }
 
     // Everyone else gets the union of "groups I own" + "groups I'm a

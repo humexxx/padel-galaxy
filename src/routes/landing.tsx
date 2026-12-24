@@ -1,35 +1,35 @@
-import { LandingNav } from "@/components/landing/landing-nav"
-import { LandingHero } from "@/components/landing/landing-hero"
-import { LandingFeatures } from "@/components/landing/landing-features"
-import { LandingHow } from "@/components/landing/landing-how"
-import { LandingStats } from "@/components/landing/landing-stats"
-import { LandingCta } from "@/components/landing/landing-cta"
-import { LandingFooter } from "@/components/landing/landing-footer"
+import * as React from "react"
 
-/**
- * Public landing page. Composed of small per-section components that
- * each own their own copy and layout, so adding/removing a section is
- * a one-line change here and the markup stays readable.
- *
- * The wrapper forces the light palette (`data-theme="light"` +
- * `colorScheme: "light"`) regardless of the user's OS preference,
- * mirroring trim-success and allstars-galaxy. The visual treatment
- * (radial spotlights, sticky translucent nav, faux pozo preview)
- * follows the same family of designs.
- */
+import "@/components/landing/landing.css"
+import { LandingCta } from "@/components/landing/landing-cta"
+import { LandingFeatures } from "@/components/landing/landing-features"
+import { LandingFooter } from "@/components/landing/landing-footer"
+import { LandingHero } from "@/components/landing/landing-hero"
+import { LandingHow } from "@/components/landing/landing-how"
+import { LandingNav } from "@/components/landing/landing-nav"
+import { LandingClasses, LandingStats } from "@/components/landing/landing-stats"
+
 export function LandingPage() {
+  // A link straight to a section gets here before the page's code does, when
+  // the browser finds nothing to scroll to.
+  React.useLayoutEffect(() => {
+    const target = document.getElementById(window.location.hash.slice(1))
+    target?.scrollIntoView({ behavior: "instant" })
+  }, [])
+  // Where nearly every button here leads.
+  React.useEffect(() => {
+    import("@/routes/login").catch(() => {})
+  }, [])
+
   return (
-    <div
-      className="relative min-h-svh overflow-x-hidden bg-white text-zinc-900 antialiased"
-      data-theme="light"
-      style={{ colorScheme: "light" }}
-    >
+    <div data-slot="landing" className="mx-auto w-full max-w-[80rem] px-4 sm:px-6 lg:px-8">
       <LandingNav />
-      <main>
+      <main className="space-y-24 sm:space-y-32">
         <LandingHero />
-        <LandingFeatures />
         <LandingHow />
+        <LandingFeatures />
         <LandingStats />
+        <LandingClasses />
         <LandingCta />
       </main>
       <LandingFooter />

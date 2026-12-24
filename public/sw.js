@@ -110,9 +110,9 @@ self.addEventListener("fetch", (event) => {
     return
   }
 
-  // Files copied verbatim from public/ (logo, icons, login backdrop) keep
-  // their names across deploys, so cache-first would pin a stale copy
-  // forever. Serve the cached one for speed, refresh it in the background.
+  // Files copied verbatim from public/ (the icons) keep their names across
+  // deploys, so cache-first would pin a stale copy forever. Serve the cached
+  // one for speed, refresh it in the background.
   if (STATIC_FILE.test(url.pathname)) {
     event.respondWith(
       caches.open(ASSET_CACHE).then(async (cache) => {

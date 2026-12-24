@@ -1,26 +1,111 @@
 <!doctype html>
-<html lang="es" suppressHydrationWarning>
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- viewport-fit=cover lets the page run under the home indicator, which
-         is what makes env(safe-area-inset-bottom) non-zero for the tab bar. -->
+         is what makes env(safe-area-inset-bottom) non-zero for the bottom bars. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- "default" keeps iOS reserving the status bar strip; "black-translucent"
-         would slide the sticky SiteHeader underneath it. -->
+         would slide the app bar underneath it. -->
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Padel Galaxy" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafd" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f0f4f9" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131314" />
     <title>Padel Galaxy</title>
     <meta name="description" content="Creá, cronometrá y rankeá tus pozos de pádel." />
+    <script>
+      // The chosen theme before the first paint: a dark phone would open the
+      // app with a white flash. It's what next-themes does once it's running.
+      try {
+        const chosen = localStorage.getItem("theme")
+        const dark = matchMedia("(prefers-color-scheme: dark)").matches
+        const theme = /^(light|dark)$/.test(chosen) ? chosen : dark ? "dark" : "light"
+        document.documentElement.classList.add(theme)
+        document.documentElement.style.colorScheme = theme
+      } catch {}
+      // The signal can drop right after this page and before the app's code,
+      // and an installed app has no reload button.
+      const retry = () => location.reload()
+      const codeFailed = (event) => {
+        if (event.target.type !== "module") return
+        if (navigator.onLine) setTimeout(retry, 5000)
+        else addEventListener("online", retry)
+      }
+      addEventListener("error", codeFailed, true)
+    </script>
+    <style>
+      /* The start screen: all there is to see until the app's files arrive,
+         and then until it knows who is signed in (components/splash.tsx).
+         Its colours are --background and --primary. In a layer of its own,
+         which goes before the ones in index.css, so that those rule. */
+      @layer splash {
+        html {
+          background: #f0f4f9;
+        }
+        html.dark {
+          background: #131314;
+        }
+        body {
+          margin: 0;
+        }
+        .splash {
+          display: grid;
+          min-height: 100vh;
+          min-height: 100dvh;
+          place-content: center;
+          justify-items: center;
+          gap: 32px;
+          /* Has no text, but would ask for the app's font all the same, and
+             the code would have to share the connection with it. */
+          font-family: sans-serif;
+          color: #0b57d0;
+        }
+        .dark .splash {
+          color: #a8c7fa;
+        }
+        .splash svg {
+          width: 72px;
+          height: 72px;
+        }
+        .splash::after {
+          content: "";
+          width: 112px;
+          height: 4px;
+          border-radius: 4px;
+          background: linear-gradient(currentColor 0 0) -67% 0 / 40% 100% no-repeat
+            rgb(116 119 117 / 0.25);
+          animation:
+            splash-in 0.3s calc(1s - var(--elapsed, 0ms)) both,
+            splash-run 1.5s calc(-1 * var(--elapsed, 0ms)) infinite cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @keyframes splash-in {
+          from {
+            opacity: 0;
+          }
+        }
+        @keyframes splash-run {
+          to {
+            background-position: 167% 0;
+          }
+        }
+      }
+    </style>
   </head>
   <body class="min-h-full flex flex-col bg-background text-foreground antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash" role="status" aria-label="Cargando">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path
+            d="M19.52 2.49C17.18.15 12.9.62 9.97 3.55c-1.6 1.6-2.52 3.87-2.54 5.46-.02 1.58.26 3.89-1.35 5.5l-4.24 4.24 1.42 1.42 4.24-4.24c1.61-1.61 3.92-1.33 5.5-1.35s3.86-.94 5.46-2.54c2.92-2.93 3.4-7.21 1.06-9.55m-9.2 9.19c-1.53-1.53-1.05-4.61 1.06-6.72s5.18-2.59 6.72-1.06c1.53 1.53 1.05 4.61-1.06 6.72s-5.18 2.59-6.72 1.06M18 17c.53 0 1.04.21 1.41.59.78.78.78 2.05 0 2.83-.37.37-.88.58-1.41.58s-1.04-.21-1.41-.59c-.78-.78-.78-2.05 0-2.83.37-.37.88-.58 1.41-.58m0-2c-1.02 0-2.05.39-2.83 1.17-1.56 1.56-1.56 4.09 0 5.66.78.78 1.81 1.17 2.83 1.17s2.05-.39 2.83-1.17c1.56-1.56 1.56-4.09 0-5.66C20.05 15.39 19.02 15 18 15"
+          />
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

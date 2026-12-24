@@ -1,418 +1,152 @@
 import * as React from "react"
 import { Link } from "react-router"
-import {
-  ArrowRightIcon,
-  ClockIcon,
-  FolderIcon,
-  TrophyIcon,
-} from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { DeletePozoButton } from "@/components/pozo/delete-pozo-button"
-import { SearchField } from "@/components/ui/search-field"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Heading, Text } from "@/components/ui/typography"
+  ANY_GROUP,
+  buildHistory,
+  filterHistory,
+  hasFilters,
+  NO_FILTERS,
+} from "@/components/history/history"
+import { HistoryFilters } from "@/components/history/history-filters"
+import { HistoryList } from "@/components/history/history-list"
+import { useAddressSearch } from "@/components/history/use-address-search"
+import { useRememberedState } from "@/hooks/use-remembered-state"
+import { HistoryIcon, SearchIcon } from "@/components/icons"
 import { PageContainer } from "@/components/page-container"
+import { PageHeader } from "@/components/shell/page-header"
+import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ListSkeleton } from "@/components/ui/list"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/contexts/auth-context"
 import { useGroups } from "@/hooks/use-groups"
+import { useMyPlayer } from "@/hooks/use-players"
 import { usePozos } from "@/hooks/use-pozos"
-import { normalizeName } from "@/lib/players"
-import { standingName } from "@/lib/pozo/format"
-import { computePozoStandings, finalRoundOrder, rankStandings } from "@/lib/pozo/standings"
-import { formatRelative } from "@/lib/time"
-import type { Pozo } from "@/lib/pozo/types"
-
-/** Sliding-window date filters. Calendar periods would be confusing here
- * (a user wants "last 30 days" not "this calendar month"). */
-type RangeKey = "30d" | "90d" | "365d" | "all"
-
-const RANGE_LABELS: Record<RangeKey, string> = {
-  "30d": "30d",
-  "90d": "90d",
-  "365d": "1 año",
-  all: "Todo",
-}
-
-const RANGE_DAYS: Record<RangeKey, number | null> = {
-  "30d": 30,
-  "90d": 90,
-  "365d": 365,
-  all: null,
-}
-
-/** Sentinel select values — Base UI Select treats empty string as "no
- * selection", so we use stable non-empty strings instead. */
-const GROUP_ALL = "__all__"
-const GROUP_NONE = "__none__"
-
-/** Player-count buckets — handy when looking for "the small Friday pozos"
- * or "the big Saturday tournaments". Buckets pick themselves from the
- * standard 4 / 8 / 12 / 16 sizes most organizers use. */
-type SizeKey = "all" | "lt8" | "8" | "gt8"
-
-const SIZE_LABELS: Record<SizeKey, string> = {
-  all: "Cualquier tamaño",
-  lt8: "Menos de 8 jugadores",
-  "8": "8 jugadores",
-  gt8: "Más de 8 jugadores",
-}
-
-function matchesSize(playerCount: number, key: SizeKey): boolean {
-  switch (key) {
-    case "all":
-      return true
-    case "lt8":
-      return playerCount < 8
-    case "8":
-      return playerCount === 8
-    case "gt8":
-      return playerCount > 8
-  }
-}
 
 export function HistorialPage() {
-  const { pozos, hydrated } = usePozos()
-  const { groups } = useGroups()
   const { isAdmin } = useAuth()
+  const { pozos, hydrated } = usePozos()
+  const groupList = useGroups()
+  const groups = groupList.hydrated ? groupList.groups : null
+  const { player: me } = useMyPlayer()
+  const [now] = React.useState(() => Date.now())
+  // Another page's search box can send them here with something to look for.
+  const [search, setSearch] = useAddressSearch("search")
+  const [filters, setFilters] = useRememberedState("filters", NO_FILTERS)
+  // The box takes every key at once; the list catches up behind it.
+  const query = React.useDeferredValue(search).trim()
+  const contentRef = React.useRef<HTMLDivElement>(null)
 
-  const [search, setSearch] = React.useState("")
-  const [range, setRange] = React.useState<RangeKey>("all")
-  const [groupId, setGroupId] = React.useState<string>(GROUP_ALL)
-  const [size, setSize] = React.useState<SizeKey>("all")
-
-  const groupsById = React.useMemo(() => {
-    const m = new Map<string, string>()
-    for (const g of groups) m.set(g.id, g.name)
-    return m
-  }, [groups])
-
-  const finished = React.useMemo(
-    () =>
-      pozos
-        .filter((p) => p.status === "finished")
-        .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0)),
-    [pozos],
+  const history = React.useMemo(() => buildHistory(pozos, groups), [pozos, groups])
+  const results = React.useMemo(
+    () => filterHistory(history, filters, query, now),
+    [history, filters, query, now],
   )
 
-  // Apply all filters in one pass. Order matters only for performance; the
-  // result is the same regardless. Search is last so the visible-count tags
-  // ("X de Y") match what the user sees in the filter chips.
-  const filtered = React.useMemo(() => {
-    const days = RANGE_DAYS[range]
-    const cutoff = days === null ? -Infinity : Date.now() - days * 24 * 60 * 60 * 1000
-    const q = normalizeName(search)
-    return finished.filter((p) => {
-      const ts = p.finishedAt ?? p.createdAt
-      if (ts < cutoff) return false
-      if (groupId === GROUP_NONE && p.groupId) return false
-      if (groupId !== GROUP_ALL && groupId !== GROUP_NONE && p.groupId !== groupId) return false
-      if (!matchesSize(p.players.length, size)) return false
-      if (q) {
-        const inName = normalizeName(p.name).includes(q)
-        const groupName = p.groupId ? groupsById.get(p.groupId) : undefined
-        const inGroup = groupName ? normalizeName(groupName).includes(q) : false
-        if (!inName && !inGroup) return false
-      }
-      return true
-    })
-  }, [finished, range, groupId, size, search, groupsById])
+  const empty = hydrated && history.length === 0
+  // Until the groups' names are in, a search for one of them finds nothing.
+  const loading = !hydrated || (results.length === 0 && !groups)
+  const filtered = hasFilters(filters)
+  const total = `${history.length} ${history.length === 1 ? "pozo" : "pozos"}`
+  const count = !loading && (filtered || query) ? `${results.length} de ${total}` : null
 
-  const filtersActive =
-    search.trim() !== "" || range !== "all" || groupId !== GROUP_ALL || size !== "all"
-
-  function resetFilters() {
-    setSearch("")
-    setRange("all")
-    setGroupId(GROUP_ALL)
-    setSize("all")
+  /** Another list reads from its beginning, wherever the last one was left. */
+  function backToTop() {
+    const scroller = contentRef.current?.closest("main")
+    if (scroller) scroller.scrollTop = 0
   }
 
   return (
-    <PageContainer>
-      <div className="flex flex-col gap-1">
-        <Heading level="h1">Historial</Heading>
-        <Text variant="muted">
-          {hydrated && finished.length > 0
-            ? filtersActive
-              ? `Mostrando ${filtered.length} de ${finished.length} pozos finalizados.`
-              : `${finished.length} pozos finalizados en total.`
-            : "Tus pozos finalizados aparecen acá."}
-        </Text>
-      </div>
+    <PageContainer className="space-y-4">
+      <PageHeader
+        title="Historial"
+        search={
+          empty
+            ? undefined
+            : {
+                value: search,
+                onChange: (next) => {
+                  setSearch(next)
+                  backToTop()
+                },
+                placeholder: "Buscar pozos",
+              }
+        }
+      />
+      <p role="status" className="sr-only">
+        {!loading && !empty && (count ?? total)}
+      </p>
 
-      <Card>
-        <CardContent className="space-y-4 py-4">
-          {/* Top row: search + date range (most-used filters). */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <SearchField
-              placeholder="Buscar por pozo o grupo…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)} className="w-full sm:max-w-xs"
-            />
-            <Tabs value={range} onValueChange={(v) => setRange(v as RangeKey)}>
-              <TabsList className="grid w-full grid-cols-4 sm:w-auto">
-                {(Object.keys(RANGE_LABELS) as RangeKey[]).map((r) => (
-                  <TabsTrigger key={r} value={r} className="text-xs">
-                    {RANGE_LABELS[r]}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-
-          {/* Second row: group + size selects + clear button. */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Select value={groupId} onValueChange={(v) => v && setGroupId(v)}>
-                <SelectTrigger className="w-full sm:w-56">
-                  <SelectValue>
-                    {(value) => {
-                      if (value === GROUP_ALL) return "Todos los grupos"
-                      if (value === GROUP_NONE) return "Sin grupo"
-                      return groupsById.get(String(value)) ?? "Grupo desconocido"
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={GROUP_ALL}>Todos los grupos</SelectItem>
-                  <SelectItem value={GROUP_NONE}>Sin grupo</SelectItem>
-                  {groups.map((g) => (
-                    <SelectItem key={g.id} value={g.id}>
-                      {g.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {/* Pozo size filter is an organizer tool — a player typically
-                  only sees a handful of pozos and doesn't slice by size. */}
-              {isAdmin && (
-                <Select value={size} onValueChange={(v) => v && setSize(v as SizeKey)}>
-                  <SelectTrigger className="w-full sm:w-52">
-                    <SelectValue>
-                      {(value) => SIZE_LABELS[(value as SizeKey) ?? "all"]}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(SIZE_LABELS) as SizeKey[]).map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {SIZE_LABELS[s]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+      {empty ? (
+        <EmptyHistory organizer={isAdmin} />
+      ) : (
+        <div ref={contentRef} className="space-y-4">
+          <HistoryFilters
+            value={filters}
+            onChange={(next) => {
+              setFilters(next)
+              backToTop()
+            }}
+            groups={groups}
+            bySize={isAdmin}
+            count={results.length > 0 ? count : null}
+          />
+          {loading ? (
+            <div className="space-y-2 max-sm:[&_li]:h-22">
+              <div className="flex h-6 items-center px-4">
+                <Skeleton className="h-4 w-24" />
+              </div>
+              <ListSkeleton rows={8} />
             </div>
-            {filtersActive && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                Limpiar filtros
-              </Button>
-            )}
-          </div>
-
-          {!hydrated ? (
-            <SkeletonTable />
-          ) : finished.length === 0 ? (
-            <EmptyHistorial />
-          ) : filtered.length === 0 ? (
-            <NoMatchesHint onReset={filtersActive ? resetFilters : undefined} />
+          ) : results.length > 0 ? (
+            <HistoryList
+              entries={results}
+              query={query}
+              now={now}
+              showGroup={filters.groupId === ANY_GROUP}
+              viewerId={me?.id}
+              listKey={[query, filters.period, filters.groupId, filters.size].join("|")}
+            />
           ) : (
-            <HistorialTable pozos={filtered} groupsById={groupsById} />
+            <EmptyState
+              icon={SearchIcon}
+              title="Ningún pozo coincide"
+              action={
+                filtered ? (
+                  <Button variant="secondary" onClick={() => setFilters(NO_FILTERS)}>
+                    Borrar filtros
+                  </Button>
+                ) : (
+                  <Button variant="secondary" onClick={() => setSearch("")}>
+                    Borrar búsqueda
+                  </Button>
+                )
+              }
+            >
+              {filtered ? null : "Fijate cómo está escrito o probá con otro nombre."}
+            </EmptyState>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </PageContainer>
   )
 }
 
-function HistorialTable({
-  pozos,
-  groupsById,
-}: {
-  pozos: Pozo[]
-  groupsById: Map<string, string>
-}) {
+function EmptyHistory({ organizer }: { organizer: boolean }) {
   return (
-    <div className="-mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-md sm:border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="pl-4">Pozo</TableHead>
-            <TableHead className="hidden md:table-cell">Grupo</TableHead>
-            <TableHead className="text-center" title="Cantidad de jugadores">
-              Jug.
-            </TableHead>
-            <TableHead className="hidden sm:table-cell">Ganador</TableHead>
-            <TableHead className="hidden sm:table-cell">Fecha</TableHead>
-            <TableHead className="pr-4 text-right">Acciones</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {pozos.map((p) => {
-            const winner = getWinner(p)
-            const groupName = p.groupId ? groupsById.get(p.groupId) : undefined
-            return (
-              <TableRow key={p.id}>
-                <TableCell className="pl-4 font-medium">
-                  <Link to={`/pozos/${p.id}`} className="hover:underline">
-                    {p.name}
-                  </Link>
-                </TableCell>
-                <TableCell className="hidden text-muted-foreground md:table-cell">
-                  {groupName && p.groupId ? (
-                    <Link
-                      to={`/pozos/grupos/${p.groupId}`}
-                      className="inline-flex items-center gap-1.5 hover:underline"
-                    >
-                      <FolderIcon className="size-3.5" />
-                      {groupName}
-                    </Link>
-                  ) : (
-                    <span className="text-muted-foreground/60">—</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-center tabular-nums text-muted-foreground">
-                  {p.players.length}
-                </TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">
-                  {winner ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <TrophyIcon className="size-3.5 text-amber-500" />
-                      {winner}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground/60">—</span>
-                  )}
-                </TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">
-                  {formatRelative(p.finishedAt ?? p.createdAt)}
-                </TableCell>
-                <TableCell className="pr-4 text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <Button asChild size="sm" variant="ghost">
-                      <Link to={`/pozos/${p.id}`} className="gap-1">
-                        Ver
-                        <ArrowRightIcon className="size-3" />
-                      </Link>
-                    </Button>
-                    <DeletePozoButton pozo={p} />
-                  </div>
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-    </div>
-  )
-}
-
-/**
- * Top finisher of a pozo. We use the "games" metric — same default as the
- * podium — so the historial agrees with what the user sees inside the pozo.
- */
-function getWinner(pozo: Pozo): string | null {
-  if (pozo.players.length === 0) return null
-  const sorted = rankStandings(
-    computePozoStandings(pozo),
-    "games",
-    pozo.matches,
-    finalRoundOrder(pozo),
-  )
-  return sorted[0] ? standingName(sorted[0]) : null
-}
-
-function SkeletonTable() {
-  return (
-    <div className="-mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-md sm:border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="pl-4">Pozo</TableHead>
-            <TableHead className="hidden md:table-cell">Grupo</TableHead>
-            <TableHead className="text-center">Jug.</TableHead>
-            <TableHead className="hidden sm:table-cell">Ganador</TableHead>
-            <TableHead className="hidden sm:table-cell">Fecha</TableHead>
-            <TableHead className="pr-4 text-right">Acciones</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {Array.from({ length: 4 }).map((_, i) => (
-            <TableRow key={i}>
-              <TableCell className="pl-4">
-                <Skeleton className="h-4 w-32" />
-              </TableCell>
-              <TableCell className="hidden md:table-cell">
-                <Skeleton className="h-4 w-24" />
-              </TableCell>
-              <TableCell className="text-center">
-                <Skeleton className="mx-auto h-4 w-6" />
-              </TableCell>
-              <TableCell className="hidden sm:table-cell">
-                <Skeleton className="h-4 w-24" />
-              </TableCell>
-              <TableCell className="hidden sm:table-cell">
-                <Skeleton className="h-4 w-20" />
-              </TableCell>
-              <TableCell className="pr-4 text-right">
-                <Skeleton className="ml-auto h-7 w-16" />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  )
-}
-
-function NoMatchesHint({ onReset }: { onReset?: () => void }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-10 text-center">
-      <Text variant="muted" className="text-sm">
-        Ningún pozo coincide con los filtros aplicados.
-      </Text>
-      {onReset && (
-        <Button variant="outline" size="sm" onClick={onReset}>
-          Limpiar filtros
+    <EmptyState
+      icon={HistoryIcon}
+      title={organizer ? "Todavía no terminaste ningún pozo" : "Todavía no jugaste ningún pozo"}
+      action={
+        <Button asChild variant="secondary">
+          <Link to="/pozos">Ir a Pozos</Link>
         </Button>
-      )}
-    </div>
-  )
-}
-
-function EmptyHistorial() {
-  return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <div className="rounded-full bg-primary/10 p-3 text-primary">
-        <ClockIcon className="size-6" />
-      </div>
-      <p className="text-base font-semibold">Sin pozos finalizados</p>
-      <p className="max-w-md text-sm text-muted-foreground">
-        Cuando termines un pozo va a aparecer acá con el podio y la tabla final.{" "}
-        <Link
-          to="/pozos"
-          className="font-medium text-foreground underline-offset-4 hover:underline"
-        >
-          Ir a Pozos
-        </Link>
-        .
-      </p>
-    </div>
+      }
+    >
+      {organizer
+        ? "Cuando termines uno, acá quedan el podio y las posiciones."
+        : "Cuando termine uno en el que juegues, acá vas a ver el podio y las posiciones."}
+    </EmptyState>
   )
 }

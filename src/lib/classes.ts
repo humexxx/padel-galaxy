@@ -250,22 +250,30 @@ export function isUpcoming(record: ClassRecord, now: number): boolean {
 }
 
 /**
- * Split the agenda in two: what's coming (soonest first) and everything
- * else — taught, cancelled, or simply past (most recent first).
+ * On the side of the agenda that hasn't happened yet. A cancelled class stays
+ * on its day until that hour has passed: it isn't upcoming, nor is it past.
+ */
+export function isAhead(record: ClassRecord, now: number): boolean {
+  return record.status !== "done" && classEndsAt(record) > now
+}
+
+/**
+ * Split the agenda in two: what's ahead (soonest first), cancelled classes
+ * included, and what was taught or is simply past (most recent first).
  */
 export function splitClasses(
   records: ClassRecord[],
   now: number,
-): { upcoming: ClassRecord[]; past: ClassRecord[] } {
-  const upcoming: ClassRecord[] = []
+): { ahead: ClassRecord[]; past: ClassRecord[] } {
+  const ahead: ClassRecord[] = []
   const past: ClassRecord[] = []
   for (const r of records) {
-    if (isUpcoming(r, now)) upcoming.push(r)
+    if (isAhead(r, now)) ahead.push(r)
     else past.push(r)
   }
-  upcoming.sort((a, b) => a.startsAt - b.startsAt)
+  ahead.sort((a, b) => a.startsAt - b.startsAt)
   past.sort((a, b) => b.startsAt - a.startsAt)
-  return { upcoming, past }
+  return { ahead, past }
 }
 
 export type StudentSummary = { id: string; name: string; count: number }

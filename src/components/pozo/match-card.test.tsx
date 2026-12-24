@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { MatchCard } from "./match-card"
@@ -74,8 +74,8 @@ describe("<MatchCard /> auto-save", () => {
       />,
     )
 
-    const teamA = screen.getByLabelText(/Games equipo A/i)
-    const teamB = screen.getByLabelText(/Games equipo B/i)
+    const teamA = screen.getByLabelText("Games de Ana y Bruno")
+    const teamB = screen.getByLabelText("Games de Carla y Diego")
 
     await user.type(teamA, "6")
     await user.type(teamB, "3")
@@ -107,7 +107,7 @@ describe("<MatchCard /> auto-save", () => {
     )
 
     // Only fill team A — leave team B empty.
-    await user.type(screen.getByLabelText(/Games equipo A/i), "6")
+    await user.type(screen.getByLabelText("Games de Ana y Bruno"), "6")
 
     // The active indicator never appears because the score is incomplete
     // (the invisible width-reservation placeholder is fine; we ignore it).
@@ -131,8 +131,8 @@ describe("<MatchCard /> auto-save", () => {
       />,
     )
 
-    await user.type(screen.getByLabelText(/Games equipo A/i), "5")
-    await user.type(screen.getByLabelText(/Games equipo B/i), "7")
+    await user.type(screen.getByLabelText("Games de Ana y Bruno"), "5")
+    await user.type(screen.getByLabelText("Games de Carla y Diego"), "7")
 
     // Debounce in flight — unmount BEFORE it fires.
     expect(onSubmit).not.toHaveBeenCalled()
@@ -158,7 +158,7 @@ describe("<MatchCard /> auto-save", () => {
       />,
     )
 
-    const teamA = screen.getByLabelText(/Games equipo A/i) as HTMLInputElement
+    const teamA = screen.getByLabelText("Games de Ana y Bruno") as HTMLInputElement
     // Re-type the same value the match already has — no new save expected.
     await user.clear(teamA)
     await user.type(teamA, "6")
@@ -195,8 +195,8 @@ describe("<MatchCard /> auto-save", () => {
     )
 
     // No editable inputs are rendered in read-only mode.
-    expect(screen.queryByLabelText(/Games equipo A/i)).toBeNull()
-    expect(screen.queryByLabelText(/Games equipo B/i)).toBeNull()
+    expect(screen.queryByLabelText("Games de Ana y Bruno")).toBeNull()
+    expect(screen.queryByLabelText("Games de Carla y Diego")).toBeNull()
     // Scores are still shown as plain text.
     expect(screen.getByText("4")).toBeVisible()
     expect(screen.getByText("6")).toBeVisible()
@@ -210,7 +210,7 @@ describe("<MatchCard /> while someone is typing", () => {
     const { rerender } = render(
       <MatchCard match={makeMatch()} playerById={playerById()} onSubmit={onSubmit} />,
     )
-    const teamA = screen.getByLabelText(/Games equipo A/i)
+    const teamA = screen.getByLabelText("Games de Ana y Bruno")
     await user.type(teamA, "5")
 
     // A snapshot arrives with someone else's result mid-typing.
@@ -221,33 +221,68 @@ describe("<MatchCard /> while someone is typing", () => {
         onSubmit={onSubmit}
       />,
     )
-    expect(teamA).toHaveValue(5)
-    expect(screen.getByLabelText(/Games equipo B/i)).toHaveValue(null)
+    expect(teamA).toHaveValue("5")
+    expect(screen.getByLabelText("Games de Carla y Diego")).toHaveValue("")
 
     // Once the user leaves the card, the newer result shows up.
     await user.click(document.body)
-    expect(teamA).toHaveValue(2)
-    expect(screen.getByLabelText(/Games equipo B/i)).toHaveValue(6)
+    expect(teamA).toHaveValue("2")
+    expect(screen.getByLabelText("Games de Carla y Diego")).toHaveValue("6")
   })
 
   it("saves on leaving the card instead of waiting for the debounce", async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
     render(<MatchCard match={makeMatch()} playerById={playerById()} onSubmit={onSubmit} />)
-    await user.type(screen.getByLabelText(/Games equipo A/i), "6")
-    await user.type(screen.getByLabelText(/Games equipo B/i), "4")
+    await user.type(screen.getByLabelText("Games de Ana y Bruno"), "6")
+    await user.type(screen.getByLabelText("Games de Carla y Diego"), "4")
     await user.click(document.body)
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledWith("m1", 6, 4)
   })
 
+  it("takes nothing but digits, and leaves the arrow keys and the wheel out of it", async () => {
+    const user = userEvent.setup()
+    render(<MatchCard match={makeMatch()} playerById={playerById()} onSubmit={vi.fn()} />)
+    const teamA = screen.getByLabelText("Games de Ana y Bruno")
+    await user.type(teamA, "-1e2,3")
+    expect(teamA).toHaveValue("12")
+    await user.type(teamA, "{ArrowUp}")
+    fireEvent.wheel(teamA, { deltaY: 100 })
+    expect(teamA).toHaveValue("12")
+  })
+
   it("keeps a half-typed score when the user taps elsewhere", async () => {
     const user = userEvent.setup()
     render(<MatchCard match={makeMatch()} playerById={playerById()} onSubmit={vi.fn()} />)
-    const teamA = screen.getByLabelText(/Games equipo A/i)
+    const teamA = screen.getByLabelText("Games de Ana y Bruno")
     await user.type(teamA, "3")
     await user.click(document.body)
-    expect(teamA).toHaveValue(3)
+    expect(teamA).toHaveValue("3")
+  })
+})
+
+describe("<MatchCard /> with a saved result", () => {
+  it("brings it back when a score is left empty", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(
+      <MatchCard
+        match={makeMatch({ gamesA: 4, gamesB: 5 })}
+        playerById={playerById()}
+        onSubmit={onSubmit}
+      />,
+    )
+    const [a, b] = screen.getAllByRole("textbox")
+    await user.click(a)
+    await user.keyboard("{Backspace}")
+    expect(a).toHaveValue("")
+    await user.click(b)
+    expect(a).toHaveValue("")
+    await user.click(document.body)
+    expect(a).toHaveValue("4")
+    expect(b).toHaveValue("5")
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })
 
@@ -258,8 +293,8 @@ describe("<MatchCard /> same result from two phones", () => {
     const { rerender } = render(
       <MatchCard match={makeMatch()} playerById={playerById()} onSubmit={onSubmit} />,
     )
-    await user.type(screen.getByLabelText(/Games equipo A/i), "6")
-    await user.type(screen.getByLabelText(/Games equipo B/i), "3")
+    await user.type(screen.getByLabelText("Games de Ana y Bruno"), "6")
+    await user.type(screen.getByLabelText("Games de Carla y Diego"), "3")
     rerender(
       <MatchCard match={makeMatch({ gamesA: 6, gamesB: 3 })} playerById={playerById()} onSubmit={onSubmit} />,
     )
@@ -273,9 +308,9 @@ describe("<MatchCard /> same result from two phones", () => {
     const { rerender } = render(
       <MatchCard match={makeMatch()} playerById={playerById()} onSubmit={onSubmit} />,
     )
-    const teamA = screen.getByLabelText(/Games equipo A/i)
+    const teamA = screen.getByLabelText("Games de Ana y Bruno")
     await user.type(teamA, "6")
-    await user.type(screen.getByLabelText(/Games equipo B/i), "2")
+    await user.type(screen.getByLabelText("Games de Carla y Diego"), "2")
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })
     document.dispatchEvent(new Event("visibilitychange"))
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
@@ -288,6 +323,21 @@ describe("<MatchCard /> same result from two phones", () => {
       <MatchCard match={makeMatch({ gamesA: 1, gamesB: 6 })} playerById={playerById()} onSubmit={onSubmit} />,
     )
     // …and a result from elsewhere doesn't replace it while unsaved.
-    expect(teamA).toHaveValue(7)
+    expect(teamA).toHaveValue("7")
+  })
+
+  it("the next digit replaces a result that landed from another phone under the cursor", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    const card = (match: Match) => (
+      <MatchCard match={match} playerById={playerById()} onSubmit={onSubmit} />
+    )
+    const { rerender } = render(card(makeMatch()))
+    const teamA = screen.getByLabelText("Games de Ana y Bruno")
+    await user.click(teamA)
+    rerender(card(makeMatch({ gamesA: 4, gamesB: 6 })))
+    await user.keyboard("3")
+    expect(teamA).toHaveValue("3")
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledExactlyOnceWith("m1", 3, 6))
   })
 })

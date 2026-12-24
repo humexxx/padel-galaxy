@@ -7,6 +7,7 @@ import {
   defaultClassStart,
   formatDayHeading,
   groupByDay,
+  isAhead,
   isUpcoming,
   mergeSessionDays,
   sessionLabel,
@@ -211,7 +212,7 @@ describe("isUpcoming / splitClasses", () => {
     expect(isUpcoming(record, now)).toBe(false)
   })
 
-  it("treats taught and cancelled classes as history even if in the future", () => {
+  it("doesn't count taught and cancelled classes as upcoming even if in the future", () => {
     const future = at(2026, 9, 2, 18, 0)
     expect(isUpcoming(makeClass({ startsAt: future, status: "done" }), now)).toBe(
       false,
@@ -221,6 +222,14 @@ describe("isUpcoming / splitClasses", () => {
     ).toBe(false)
   })
 
+  it("leaves a cancelled class ahead until its hour has passed", () => {
+    const cancelled = makeClass({ startsAt: at(2026, 8, 26, 18, 0), status: "cancelled" })
+    expect(isAhead(cancelled, now)).toBe(true)
+    expect(isAhead(cancelled, at(2026, 8, 26, 19, 0))).toBe(false)
+    expect(splitClasses([cancelled], now)).toEqual({ ahead: [cancelled], past: [] })
+    expect(isAhead({ ...cancelled, status: "done" }, now)).toBe(false)
+  })
+
   it("sorts upcoming soonest-first and history most-recent-first", () => {
     const records = [
       makeClass({ id: "later", startsAt: at(2026, 9, 2, 18, 0) }),
@@ -228,8 +237,8 @@ describe("isUpcoming / splitClasses", () => {
       makeClass({ id: "soon", startsAt: at(2026, 8, 27, 18, 0) }),
       makeClass({ id: "recent", startsAt: at(2026, 8, 20, 18, 0) }),
     ]
-    const { upcoming, past } = splitClasses(records, now)
-    expect(upcoming.map((r) => r.id)).toEqual(["soon", "later"])
+    const { ahead, past } = splitClasses(records, now)
+    expect(ahead.map((r) => r.id)).toEqual(["soon", "later"])
     expect(past.map((r) => r.id)).toEqual(["recent", "old"])
   })
 })

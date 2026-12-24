@@ -1,27 +1,51 @@
 import * as React from "react"
-import { SearchIcon } from "lucide-react"
 
-import { Input } from "@/components/ui/input"
+import { CloseIcon, SearchIcon } from "@/components/icons"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-/**
- * The one search box for every list in the app: iOS's filled, borderless
- * field with the magnifier inside. 44 px tall on phones so it matches the
- * other controls, back to the compact size from `sm` up.
- */
+/** Search inside a part of a page. A page's own search goes in its header
+ *  (`PageHeader search`). */
 export function SearchField({
   className,
+  ref,
+  onClear,
   ...props
-}: React.ComponentProps<typeof Input>) {
+}: React.ComponentProps<"input"> & {
+  /** Runs when its × is pressed. */
+  onClear: () => void
+}) {
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  React.useImperativeHandle(ref, () => inputRef.current!)
   return (
     <div className={cn("relative w-full", className)}>
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
-      <Input
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" />
+      <input
+        ref={inputRef}
         type="search"
-        className="rounded-full border-transparent bg-muted pl-12 hover:border-transparent hover:bg-muted/70 focus-visible:bg-card focus-visible:shadow-elevation-1 focus-visible:ring-0 focus-visible:border-transparent"
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        className="h-12 w-full rounded-full bg-muted px-13 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-search-cancel-button]:hidden"
         aria-label={props.placeholder?.replace(/…$/, "")}
         {...props}
       />
+      {props.value && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Borrar búsqueda"
+          className="absolute top-1/2 right-0 -translate-y-1/2 text-muted-foreground sm:right-1"
+          onClick={() => {
+            onClear()
+            inputRef.current?.focus()
+          }}
+        >
+          <CloseIcon />
+        </Button>
+      )}
     </div>
   )
 }

@@ -26,7 +26,6 @@ export function useUserProfile() {
     setHydrated(false)
     const unsub = subscribeUserProfile(user.uid, (p) => {
       // No profile doc yet → seed defaults using Firebase Auth's name + email.
-      // The doc gets persisted on first edit (see saveUserProfile).
       if (p === null) {
         setProfile({
           ...DEFAULT_USER_PROFILE,

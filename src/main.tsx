@@ -9,6 +9,7 @@ import { initPwa } from "@/lib/pwa"
 import { reloadOnceForStaleChunk } from "@/lib/reload-once"
 import { exposeBuildStamp } from "@/lib/version"
 import { router } from "@/router"
+import { stylesReady } from "@/styles-ready"
 
 import "./index.css"
 
@@ -18,17 +19,20 @@ exposeBuildStamp()
 
 // A chunk preload that 404s after a deploy: fetch the new build instead of
 // surfacing an error. The route error screen covers the non-preload path.
+// Without signal it fails the same way, and reloading would only lose the app.
 window.addEventListener("vite:preloadError", (event) => {
-  if (reloadOnceForStaleChunk()) event.preventDefault()
+  if (navigator.onLine && reloadOnceForStaleChunk()) event.preventDefault()
 })
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <AuthProvider>
-        <RouterProvider router={router} />
-        <Toaster richColors position="top-center" />
-      </AuthProvider>
-    </ThemeProvider>
-  </StrictMode>,
-)
+void stylesReady().then(() => {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <AuthProvider>
+          <RouterProvider router={router} />
+          <Toaster />
+        </AuthProvider>
+      </ThemeProvider>
+    </StrictMode>,
+  )
+})

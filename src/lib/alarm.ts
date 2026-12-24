@@ -156,6 +156,8 @@ export function stopTimerAlarm(): void {
     }
   }
   live.clear()
-  vibrate(0)
+  // Called on every tick of a running clock; browsers log a warning when
+  // vibrate() runs before the first tap, so only when there's one to stop.
+  if (ringing) vibrate(0)
   setRinging(false)
 }

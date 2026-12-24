@@ -79,13 +79,13 @@ describe("<PlayerCombobox>", () => {
     expect(within(list).getByText("José Ramón")).toBeInTheDocument()
   })
 
-  it("shows the 'vinculado' badge for players that have linkedUid", async () => {
+  it("says which players have an account", async () => {
     const user = userEvent.setup()
     render(<Harness />)
     await openPopover(user, "Jugador 1")
 
     const joseRow = (await screen.findByText("José Ramón")).closest('[role="option"]')!
-    expect(within(joseRow as HTMLElement).getByText(/vinculado/i)).toBeInTheDocument()
+    expect(within(joseRow as HTMLElement).getByText("Con cuenta")).toBeInTheDocument()
   })
 
   it("filters suggestions as you type (case + tilde insensitive)", async () => {
@@ -119,7 +119,7 @@ describe("<PlayerCombobox>", () => {
     const input = screen.getByPlaceholderText(/buscar/i)
     await user.type(input, "Carla")
 
-    const createRow = await screen.findByText(/Crear "Carla"/i)
+    const createRow = await screen.findByText("Crear «Carla»")
     expect(createRow).toBeInTheDocument()
   })
 
@@ -133,7 +133,7 @@ describe("<PlayerCombobox>", () => {
     await user.type(input, "jose ramon")
 
     expect(await screen.findByText("José Ramón")).toBeInTheDocument()
-    expect(screen.queryByText(/Crear "/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Crear/i)).not.toBeInTheDocument()
   })
 
   it("creating a new player emits {id: null, name: trimmed}", async () => {

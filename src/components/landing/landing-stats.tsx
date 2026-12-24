@@ -1,217 +1,73 @@
-import {
-  ChartLineIcon,
-  FolderKanbanIcon,
-  UserPlusIcon,
-} from "lucide-react"
+import { GroupsIcon, MailIcon, ShowChartIcon, type IconComponent } from "@/components/icons"
+import { AgendaPicture } from "@/components/landing/pictures/agenda"
+import { Picture } from "@/components/landing/pictures/picture"
+import { PlayerPicture } from "@/components/landing/pictures/player"
+import { SectionTitle } from "@/components/landing/section-title"
 
-import { Heading } from "@/components/ui/typography"
+const KEPT: { icon: IconComponent; title: string; text: string }[] = [
+  {
+    icon: ShowChartIcon,
+    title: "Cómo viene cada jugador",
+    text: "Pozos, podios, puesto promedio y un gráfico de un pozo al otro.",
+  },
+  {
+    icon: GroupsIcon,
+    title: "La tabla de tu grupo",
+    text: "Suma los pozos del mes, del trimestre o del año, con un gráfico para comparar jugadores.",
+  },
+  {
+    icon: MailIcon,
+    title: "Cada uno con su cuenta",
+    text: "Invitá a tus jugadores por email y ven sus resultados en su celular.",
+  },
+]
 
-/**
- * "Más allá del partido" section. Sits between How and CTA and is the
- * deep-dive for the cross-pozo features (groups, per-player history,
- * invites) — the things that distinguish Padel Galaxy from a one-off
- * round-robin generator.
- *
- * Layout: 2-column split with a faux line chart on the right (static
- * SVG, no recharts on the landing — keeps the bundle thin) and three
- * supporting callouts below.
- */
 export function LandingStats() {
   return (
     <section
       id="stats"
-      className="border-b border-zinc-200/80 bg-white py-24"
+      className="grid scroll-mt-8 grid-cols-1 gap-10 lg:grid-cols-2 lg:items-center lg:gap-16"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
-          <div>
-            <span className="text-xs font-medium uppercase tracking-widest text-zinc-400">
-              Más allá del partido
-            </span>
-            <Heading level="h2" className="mt-3 text-zinc-900">
-              El historial completo de cada jugador.
-            </Heading>
-            <p className="mt-4 text-zinc-500">
-              Cada pozo cerrado se suma al perfil de los jugadores. Mirás
-              cómo evolucionan en games, partidos ganados, puntos y
-              posición final pozo a pozo — filtrando por grupo y por
-              rango de fechas.
-            </p>
-            <ul className="mt-8 space-y-4 text-sm">
-              {HIGHLIGHTS.map(({ icon: Icon, title, body }) => (
-                <li key={title} className="flex gap-3">
-                  <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-700">
-                    <Icon className="size-4" />
-                  </span>
-                  <div>
-                    <div className="font-medium text-zinc-900">{title}</div>
-                    <p className="mt-0.5 text-zinc-500">{body}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <FauxHistoryChart />
-        </div>
+      <div>
+        <SectionTitle>Todo queda guardado</SectionTitle>
+        <ul className="mt-8 space-y-6">
+          {KEPT.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                <Icon />
+              </span>
+              <div>
+                <h3 className="text-lg leading-6 font-medium">{title}</h3>
+                <p className="mt-1 text-base text-pretty text-muted-foreground">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
+      <Picture data-reveal className="rounded-[28px] bg-muted px-4 py-6 sm:p-10 lg:order-first">
+        <PlayerPicture />
+      </Picture>
     </section>
   )
 }
 
-const HIGHLIGHTS = [
-  {
-    icon: FolderKanbanIcon,
-    title: "Grupos para organizar la temporada",
-    body: "Club Sábado, Liga del barrio, Pretemporada… cada grupo tiene su propia tabla acumulada y gráfico mensual.",
-  },
-  {
-    icon: ChartLineIcon,
-    title: "Gráficos por métrica",
-    body: "Cambiás entre games, partidos y puntos. La posición final se superpone para ver tendencias reales.",
-  },
-  {
-    icon: UserPlusIcon,
-    title: "Invitaciones por email",
-    body: "Los jugadores se registran con un link y ven su propia evolución desde su cuenta.",
-  },
-]
-
-/**
- * Static SVG line chart — 3 players over 8 pozos. Deliberately not
- * recharts: this is decorative, server-rendered HTML beats a JS
- * library that would only render after hydration.
- *
- * Coords run on a 360×180 viewbox (rendering-svg-precision: keep them
- * round). Values are pre-computed module-level constants.
- */
-function FauxHistoryChart() {
+export function LandingClasses() {
   return (
-    <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-[0_30px_120px_-20px_oklch(0.49_0.19_262/0.22)]">
-      <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-6 sm:p-8">
-        <div className="mb-4 flex items-end justify-between">
-          <div>
-            <div className="text-xs font-medium uppercase tracking-widest text-zinc-400">
-              Historial · Jason
-            </div>
-            <div className="mt-1 text-base font-medium text-zinc-900">
-              Games por pozo
-            </div>
-          </div>
-          <div className="flex gap-1 text-[10px] font-medium uppercase tracking-widest text-zinc-400">
-            <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-zinc-200">
-              7d
-            </span>
-            <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-zinc-200">
-              30d
-            </span>
-            <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-white">
-              90d
-            </span>
-            <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-zinc-200">
-              Todo
-            </span>
-          </div>
-        </div>
-
-        <svg
-          viewBox="0 0 360 180"
-          className="h-44 w-full"
-          role="img"
-          aria-label="Gráfico de ejemplo: evolución de games por pozo"
-        >
-          {/* Horizontal grid */}
-          {[0, 1, 2, 3].map((i) => (
-            <line
-              key={i}
-              x1="0"
-              x2="360"
-              y1={20 + i * 40}
-              y2={20 + i * 40}
-              stroke="rgba(0,0,0,0.06)"
-              strokeWidth="1"
-            />
-          ))}
-
-          {/* Faded area under main line */}
-          <path d={AREA_PATH} fill="url(#area-grad)" />
-
-          {/* Secondary line — partidos */}
-          <path
-            d={LINE_PARTIDOS}
-            fill="none"
-            stroke="rgba(0,0,0,0.18)"
-            strokeWidth="1.5"
-            strokeDasharray="3 3"
-          />
-
-          {/* Main line — games */}
-          <path
-            d={LINE_GAMES}
-            fill="none"
-            stroke="oklch(0.55 0.10 265)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {/* Data points on main line */}
-          {GAMES_POINTS.map(([x, y]) => (
-            <circle
-              key={`${x}-${y}`}
-              cx={x}
-              cy={y}
-              r="3"
-              fill="white"
-              stroke="oklch(0.55 0.10 265)"
-              strokeWidth="2"
-            />
-          ))}
-
-          <defs>
-            <linearGradient id="area-grad" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="oklch(0.55 0.10 265)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="oklch(0.55 0.10 265)" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-        </svg>
-
-        <div className="mt-4 flex items-center gap-4 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-zinc-700">
-            <span className="inline-block h-0.5 w-4 rounded bg-[oklch(0.49_0.19_262)]" />
-            Games
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-zinc-500">
-            <span className="inline-block h-0.5 w-4 rounded border-t border-dashed border-zinc-400" />
-            Partidos
-          </span>
-          <span className="ml-auto font-mono tabular-nums text-zinc-400">
-            8 pozos · Club Sábado
-          </span>
-        </div>
+    <section
+      id="classes"
+      className="grid scroll-mt-8 grid-cols-1 gap-10 lg:grid-cols-2 lg:items-center lg:gap-16"
+    >
+      <div>
+        <SectionTitle>¿También das clases?</SectionTitle>
+        <p className="mt-4 max-w-lg text-lg leading-7 text-pretty text-muted-foreground">
+          Agendá clases sueltas o paquetes de 3 y 5, para 1 a 4 alumnos. Si alguien no puede, movés
+          o cancelás ese día y el resto queda igual. También las podés pasar al calendario del
+          teléfono.
+        </p>
       </div>
-    </div>
+      <Picture data-reveal className="rounded-[28px] bg-muted px-4 py-6 sm:p-10">
+        <AgendaPicture />
+      </Picture>
+    </section>
   )
 }
-
-// Hoisted SVG path constants — static decoration, no reason to recompute
-// per render. Coords on a 360×180 viewBox.
-const GAMES_POINTS: ReadonlyArray<readonly [number, number]> = [
-  [20, 120],
-  [70, 90],
-  [120, 100],
-  [170, 70],
-  [220, 80],
-  [270, 50],
-  [320, 60],
-  [350, 40],
-]
-
-const LINE_GAMES =
-  "M20 120 L70 90 L120 100 L170 70 L220 80 L270 50 L320 60 L350 40"
-
-const AREA_PATH =
-  "M20 120 L70 90 L120 100 L170 70 L220 80 L270 50 L320 60 L350 40 L350 160 L20 160 Z"
-
-const LINE_PARTIDOS =
-  "M20 140 L70 130 L120 120 L170 110 L220 100 L270 95 L320 85 L350 80"

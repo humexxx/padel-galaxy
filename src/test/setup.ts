@@ -9,11 +9,17 @@ afterEach(() => {
   cleanup()
 })
 
-// jsdom doesn't implement these. cmdk / radix scroll-into-view kbd nav
-// blows up without them.
+// jsdom doesn't implement these. cmdk's keyboard navigation and the pages
+// that scroll to something blow up without them.
 if (typeof window !== "undefined") {
   if (!Element.prototype.scrollIntoView) {
     Element.prototype.scrollIntoView = () => undefined
+  }
+  if (!Element.prototype.scrollTo) {
+    Element.prototype.scrollTo = () => undefined
+  }
+  if (!Element.prototype.scrollBy) {
+    Element.prototype.scrollBy = () => undefined
   }
   if (!Element.prototype.hasPointerCapture) {
     Element.prototype.hasPointerCapture = () => false

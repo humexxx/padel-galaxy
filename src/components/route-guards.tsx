@@ -1,15 +1,20 @@
 import { Link, Navigate, Outlet, useLocation, useSearchParams } from "react-router"
-import { Loader2Icon, ShieldAlertIcon } from "lucide-react"
 
+import { LockIcon } from "@/components/icons"
+import { PageContainer } from "@/components/page-container"
+import { PageHeader } from "@/components/shell/page-header"
+import { Splash } from "@/components/splash"
+import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
+import { PageSpinner } from "@/components/ui/spinner"
 import { useAuth } from "@/contexts/auth-context"
 import { safeNextPath } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Heading, Text } from "@/components/ui/typography"
 
-function FullPageSpinner() {
+/** Fades in late: most waits are over before a spinner is worth showing. */
+export function RouteSpinner() {
   return (
-    <div className="flex min-h-svh items-center justify-center">
-      <Loader2Icon className="size-6 animate-spin text-muted-foreground" />
+    <div className="animate-in fade-in-0 delay-200 duration-200 fill-mode-both">
+      <PageSpinner />
     </div>
   )
 }
@@ -18,7 +23,7 @@ export function RequireAuth() {
   const { user, loading } = useAuth()
   const location = useLocation()
 
-  if (loading) return <FullPageSpinner />
+  if (loading) return <Splash />
   if (!user) {
     const next = location.pathname + location.search
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
@@ -26,18 +31,22 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-function Restricted({ message }: { message: string }) {
+function Restricted({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-[60svh] max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-      <ShieldAlertIcon className="size-10 text-destructive" />
-      <div className="space-y-1">
-        <Heading level="h3" as="h1">Acceso restringido</Heading>
-        <Text variant="muted">{message}</Text>
-      </div>
-      <Button asChild variant="outline">
-        <Link to="/pozos">Volver a pozos</Link>
-      </Button>
-    </div>
+    <PageContainer>
+      <PageHeader title="Acceso restringido" back="/pozos" />
+      <EmptyState
+        icon={LockIcon}
+        title={title}
+        action={
+          <Button asChild>
+            <Link to="/pozos">Ir a Pozos</Link>
+          </Button>
+        }
+      >
+        {children}
+      </EmptyState>
+    </PageContainer>
   )
 }
 
@@ -45,11 +54,13 @@ function Restricted({ message }: { message: string }) {
 export function RequireAdmin() {
   const { user, isAdmin, loading, roleLoading } = useAuth()
 
-  if (loading || roleLoading) return <FullPageSpinner />
+  if (loading || roleLoading) return <RouteSpinner />
   if (!user) return <Navigate to="/login" replace />
   if (!isAdmin) {
     return (
-      <Restricted message="Esta sección es para los organizadores. Si necesitás permisos, pedíselos a quien administra el grupo." />
+      <Restricted title="Esta sección es para los organizadores">
+        Si necesitás permisos, pedíselos a quien administra el grupo.
+      </Restricted>
     )
   }
   return <Outlet />
@@ -59,11 +70,13 @@ export function RequireAdmin() {
 export function RequireSuperAdmin() {
   const { user, isSuperAdmin, loading, roleLoading } = useAuth()
 
-  if (loading || roleLoading) return <FullPageSpinner />
+  if (loading || roleLoading) return <RouteSpinner />
   if (!user) return <Navigate to="/login" replace />
   if (!isSuperAdmin) {
     return (
-      <Restricted message="Esta sección es solo para superadmin. Si necesitás acceso, pedíselo a quien tenga la cuenta principal." />
+      <Restricted title="Esta sección es solo para superadmin">
+        Si necesitás acceso, pedíselo a quien tenga la cuenta principal.
+      </Restricted>
     )
   }
   return <Outlet />
@@ -72,7 +85,7 @@ export function RequireSuperAdmin() {
 export function RedirectIfAuthed({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   const [searchParams] = useSearchParams()
-  if (loading) return <FullPageSpinner />
+  if (loading) return <Splash />
   // Honor ?next= here too: signing in flips `user` before the login form's
   // own navigate runs, and this redirect would otherwise win the race.
   if (user) {

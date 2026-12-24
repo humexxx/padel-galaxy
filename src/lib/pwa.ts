@@ -26,8 +26,9 @@ type BeforeInstallPromptEvent = Event & {
  * - `prompt`    — Chrome handed us an install event: one tap, done.
  * - `ios`       — iOS Safari never fires that event; walk them through
  *                 Share → "Agregar a inicio".
- * - `ios-other` — iOS, but Chrome/Firefox/Edge. iOS only lets Safari add to
- *                 the home screen, so the path is "reopen this in Safari".
+ * - `ios-other` — iOS, but Chrome/Firefox/Edge or another app's browser.
+ *                 Same idea, through their own share buttons, with Safari as
+ *                 the way out when there isn't one.
  * - `manual`    — a Chromium browser that didn't give us an event. Usually
  *                 already installed, or the user dismissed the prompt once
  *                 and Chrome is suppressing it. Point at the browser menu.
@@ -69,9 +70,8 @@ export function isIOS(): boolean {
 }
 
 /**
- * Chrome/Firefox/Edge on iOS wrap WebKit but cannot add to the home screen —
- * iOS reserves that for Safari — so they need different instructions, not the
- * Share-sheet ones.
+ * Chrome/Firefox/Edge on iOS wrap WebKit. Since iOS 16.4 they can add to the
+ * home screen too, but each has its share button in a place of its own.
  */
 function isIOSSafari(): boolean {
   return isIOS() && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent)

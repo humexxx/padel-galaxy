@@ -1,19 +1,24 @@
 import * as React from "react"
-import { ChevronsUpDownIcon, FolderIcon, PlusIcon } from "lucide-react"
 
 import {
+  ArrowDropDownIcon,
+  CheckIcon,
+  CreateNewFolderIcon,
+  FolderIcon,
+  FolderOpenIcon,
+} from "@/components/icons"
+import { FieldOutline } from "@/components/ui/field-outline"
+import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@/components/ui/command"
 import { ResponsiveCombo } from "@/components/ui/responsive-combo"
-import { cn } from "@/lib/utils"
 import { findGroupByName, type GroupRecord } from "@/lib/groups"
 import { normalizeName } from "@/lib/players"
+import { cn } from "@/lib/utils"
 
 export type GroupSelection = {
   /** Firestore group id if the user picked an existing record; null while
@@ -27,133 +32,97 @@ type Props = {
   value: GroupSelection
   onChange: (next: GroupSelection) => void
   groups: GroupRecord[]
-  /** Optional aria-label, e.g. "Grupo del pozo". */
-  label?: string
+  label: string
+  supporting?: React.ReactNode
   disabled?: boolean
-  /** Visual hint that the field is required and currently empty. */
-  invalid?: boolean
 }
 
-export function GroupCombobox({
-  value,
-  onChange,
-  groups,
-  label,
-  disabled,
-  invalid,
-}: Props) {
+/** A field that holds a group, no group, or the name of one to create. */
+export function GroupCombobox({ value, onChange, groups, label, supporting, disabled }: Props) {
+  const valueId = React.useId()
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
+  const query = normalizeName(search)
 
-  const filtered = React.useMemo(() => {
-    const q = normalizeName(search)
-    if (!q) return groups
-    return groups.filter((g) => g.nameLower.includes(q))
-  }, [groups, search])
-
-  const searchNormalized = normalizeName(search)
-  const exactMatch = searchNormalized
-    ? groups.find((g) => g.nameLower === searchNormalized)
-    : undefined
-  const showCreate = search.trim().length > 0 && !exactMatch
-
-  function pickExisting(g: GroupRecord) {
-    onChange({ id: g.id, name: g.name })
-    setSearch("")
-    setOpen(false)
-  }
-
-  function createNew(rawName: string) {
-    const name = rawName.trim()
-    if (!name) return
-    // Same-name dedup: if a group already exists with this normalized name,
-    // pick it instead of creating a duplicate intent.
-    const existing = findGroupByName(groups, name)
-    if (existing) {
-      pickExisting(existing)
-      return
-    }
-    onChange({ id: null, name })
-    setSearch("")
-    setOpen(false)
-  }
-
-  const trigger = (
-    <button
-      type="button"
-      aria-label={label}
-      aria-haspopup="listbox"
-      aria-expanded={open}
-      disabled={disabled}
-      className={cn(
-        "flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-sm shadow-xs transition-colors sm:h-9",
-        "hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
-        invalid && "border-destructive ring-destructive/30",
-      )}
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-2">
-        <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-        <span
-          className={cn(
-            "truncate text-left",
-            !value.name && "text-muted-foreground",
-          )}
-        >
-          {value.name || "Seleccioná o creá un grupo"}
-        </span>
-      </span>
-      <ChevronsUpDownIcon className="size-4 shrink-0 text-muted-foreground" />
-    </button>
+  const filtered = React.useMemo(
+    () => (query ? groups.filter((g) => g.nameLower.includes(query)) : groups),
+    [groups, query],
   )
+  const canCreate = query.length > 0 && !findGroupByName(groups, search)
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next)
+    if (!next) setSearch("")
+  }
+
+  function pick(next: GroupSelection) {
+    onChange(next)
+    handleOpenChange(false)
+  }
 
   return (
-    <ResponsiveCombo
-      open={open}
-      onOpenChange={setOpen}
-      title={label ?? "Elegir grupo"}
-      trigger={trigger}
-    >
-      <Command shouldFilter={false}>
+    <FieldOutline label={label} supporting={supporting} disabled={disabled}>
+      <ResponsiveCombo
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={label}
+        trigger={
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={label}
+            aria-describedby={valueId}
+            className="peer flex size-full min-w-0 items-center gap-3 rounded-lg pr-3 pl-4 text-left text-base outline-none disabled:opacity-40"
+          >
+            <span
+              id={valueId}
+              className={cn("min-w-0 flex-1 truncate", !value.name && "text-muted-foreground")}
+            >
+              {value.name || "Sin grupo"}
+            </span>
+            <ArrowDropDownIcon className="shrink-0 text-muted-foreground" />
+          </button>
+        }
+      >
+        <Command shouldFilter={false}>
           <CommandInput
             value={search}
             onValueChange={setSearch}
             placeholder="Buscar o crear…"
-            autoFocus
           />
           <CommandList>
-            {filtered.length > 0 && (
-              <CommandGroup>
-                {filtered.map((g) => (
-                  <CommandItem
-                    key={g.id}
-                    value={g.id}
-                    onSelect={() => pickExisting(g)}
-                  >
-                    <FolderIcon className="size-4 text-muted-foreground" />
-                    <span className="truncate">{g.name}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-            {showCreate && (
-              <>
-                {filtered.length > 0 && <CommandSeparator />}
-                <CommandGroup heading="Nuevo">
-                  <CommandItem
-                    value={`__create__${search}`}
-                    onSelect={() => createNew(search)}
-                  >
-                    <PlusIcon className="size-4" />
-                    Crear &quot;{search.trim()}&quot;
-                  </CommandItem>
-                </CommandGroup>
-              </>
-            )}
-            {!showCreate && filtered.length === 0 && (
-              <CommandEmpty>Escribí un nombre…</CommandEmpty>
-            )}
+            <CommandGroup>
+              {!query && (
+                <CommandItem value="__none__" onSelect={() => pick({ id: null, name: "" })}>
+                  <FolderOpenIcon className="text-muted-foreground" />
+                  Sin grupo
+                  {!value.name && <CheckIcon className="ml-auto text-primary" />}
+                </CommandItem>
+              )}
+              {filtered.map((g) => (
+                <CommandItem
+                  key={g.id}
+                  value={g.id}
+                  onSelect={() => pick({ id: g.id, name: g.name })}
+                >
+                  <FolderIcon className="text-muted-foreground" />
+                  <span className="truncate">{g.name}</span>
+                  {value.id === g.id && <CheckIcon className="ml-auto text-primary" />}
+                </CommandItem>
+              ))}
+              {canCreate && (
+                <CommandItem
+                  value="__create__"
+                  onSelect={() => pick({ id: null, name: search.trim() })}
+                >
+                  <CreateNewFolderIcon className="text-muted-foreground" />
+                  <span className="truncate">Crear «{search.trim()}»</span>
+                </CommandItem>
+              )}
+            </CommandGroup>
           </CommandList>
-      </Command>
-    </ResponsiveCombo>
+        </Command>
+      </ResponsiveCombo>
+    </FieldOutline>
   )
 }

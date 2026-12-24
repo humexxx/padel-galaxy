@@ -1,4 +1,4 @@
-import type { Pair, PlayerStanding, Pozo, PozoConfig, PozoFormat } from "./types"
+import type { Pair, Pozo, PozoConfig, PozoFormat } from "./types"
 
 export const FORMAT_LABELS: Record<PozoFormat, string> = {
   americano: "Americano",
@@ -6,8 +6,8 @@ export const FORMAT_LABELS: Record<PozoFormat, string> = {
 }
 
 export const FORMAT_DESCRIPTIONS: Record<PozoFormat, string> = {
-  americano: "Cada uno se anota solo y la pareja cambia en cada ronda.",
-  parejas: "Las parejas quedan fijas y juegan contra las demás parejas.",
+  americano: "Cada uno se anota solo y la pareja cambia en cada ronda",
+  parejas: "Las parejas quedan fijas y juegan contra las demás parejas",
 }
 
 export function formatOf(config: Pick<PozoConfig, "format">): PozoFormat {
@@ -38,9 +38,4 @@ export function finalCourtLabel(pozo: Pick<Pozo, "config" | "teams">, court: num
   return teamsOf(pozo)
     ? `Por el ${2 * court - 1}° puesto`
     : `Del ${4 * court - 3}° al ${4 * court}°`
-}
-
-/** "Ana" for an americano row, "Ana / Beto" for a pair's row. */
-export function standingName(s: Pick<PlayerStanding, "player" | "partner">): string {
-  return s.partner ? `${s.player.name} / ${s.partner.name}` : s.player.name
 }

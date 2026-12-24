@@ -1,39 +1,183 @@
-import * as React from "react"
-import {
-  CompassIcon,
-  CopyIcon,
-  DownloadIcon,
-  MoreVerticalIcon,
-  PlusSquareIcon,
-  ShareIcon,
-  XIcon,
-} from "lucide-react"
 import { toast } from "sonner"
 
+import { LogoMark } from "@/components/brand-logo"
+import {
+  AddBoxIcon,
+  CloseIcon,
+  ContentCopyIcon,
+  DownloadIcon,
+  ExploreIcon,
+  InstallMobileIcon,
+  IosShareIcon,
+  MoreHorizIcon,
+  MoreVertIcon,
+  NotesIcon,
+  type IconComponent,
+} from "@/components/icons"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { ListRow } from "@/components/ui/list"
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { useInstallAction } from "@/hooks/use-install-action"
-import {
-  setInstallBannerDismissed,
-  useInstallBannerDismissed,
-} from "@/lib/preferences"
+import { setInstallBannerDismissed, useInstallBannerDismissed } from "@/lib/preferences"
 import { useInstallState, type InstallState } from "@/lib/pwa"
 import { cn } from "@/lib/utils"
 
-function Step({ n, children }: { n: number; children: React.ReactNode }) {
+type Step = {
+  title: string
+  supporting?: string
+  /** What to look for on the screen. Without one, the app's own icon. */
+  icon?: IconComponent
+}
+
+type Guide = {
+  title: string
+  description: string
+  steps: Step[]
+  /** What to do when the steps don't match what the user sees. */
+  otherwise?: string
+  /** Offer to continue in Safari. */
+  safari?: boolean
+}
+
+/**
+ * From the browser's own number: iOS 26 froze the one of the system at 18.
+ * Zero in the browser built into another app, where none of this applies.
+ */
+function safariVersion(): number {
+  return Number(/Version\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0)
+}
+
+/**
+ * Safari on an iPhone keeps moving its share button: in the bar until iOS 18,
+ * under ••• in 26, and in the menu before the address in 27. In the other two
+ * layouts one can choose in its settings, and on an iPad, it is in the bar.
+ */
+function safariSteps(iPad: boolean, version: number): Step[] {
+  const recent = version >= 26
+  const add: Step[] = [
+    {
+      title: "Elegí Agregar a Inicio",
+      supporting: recent ? "Si no aparece, tocá Ver más" : "Está más abajo en la lista",
+      icon: AddBoxIcon,
+    },
+    {
+      title: "Tocá Agregar",
+      supporting: recent ? "Dejá activado Abrir como app web" : undefined,
+    },
+  ]
+  if (iPad || !recent) {
+    return [{ title: "Tocá Compartir en la barra de Safari", icon: IosShareIcon }, ...add]
+  }
+  const skip = "Si ya ves Compartir, salteá este paso"
+  return [
+    version >= 27
+      ? {
+          title: "Abrí el menú de la página",
+          supporting: `A la izquierda de la dirección. ${skip}`,
+          icon: NotesIcon,
+        }
+      : {
+          title: "Tocá Más",
+          supporting: `A la derecha de la dirección. ${skip}`,
+          icon: MoreHorizIcon,
+        },
+    { title: "Tocá Compartir", icon: IosShareIcon },
+    ...add,
+  ]
+}
+
+/** Every state that isn't a one-tap install gets one. */
+function guideFor(state: InstallState): Guide | null {
+  const ua = navigator.userAgent
+
+  if (state === "ios" || state === "ios-other") {
+    const iPad = !/iPhone|iPod/.test(ua)
+    const device = iPad ? "iPad" : "iPhone"
+    const guide = {
+      title: `Instalar en tu ${device}`,
+      description: `Queda como una app más en tu ${device}`,
+    }
+    const version = safariVersion()
+    if (state === "ios" && version > 0) return { ...guide, steps: safariSteps(iPad, version) }
+    return {
+      ...guide,
+      steps: [
+        /CriOS/.test(ua)
+          ? {
+              title: "Tocá Compartir",
+              supporting: "A la derecha de la dirección",
+              icon: IosShareIcon,
+            }
+          : { title: "Abrí el menú del navegador y tocá Compartir", icon: IosShareIcon },
+        {
+          title: "Elegí Agregar a Inicio",
+          supporting: "También puede decir Agregar a la pantalla principal",
+          icon: AddBoxIcon,
+        },
+        { title: "Tocá Agregar" },
+      ],
+      otherwise:
+        "¿No te aparece? Abrila en Safari. Si el botón no responde, copiá el link y pegalo ahí.",
+      safari: true,
+    }
+  }
+
+  if (state === "manual") {
+    const android = /Android/.test(ua)
+    return {
+      title: "Instalar desde el menú del navegador",
+      description:
+        "Tu navegador no nos deja hacerlo con un toque. Suele pasar si ya la tenés, o si cerraste el aviso hace poco.",
+      steps: [
+        {
+          title: "Abrí el menú del navegador",
+          supporting: "Suele estar arriba a la derecha",
+          icon: MoreVertIcon,
+        },
+        android
+          ? {
+              title: "Elegí Instalar",
+              supporting: "También puede decir Agregar a la pantalla principal",
+              icon: InstallMobileIcon,
+            }
+          : {
+              title: "Elegí Instalar página como app",
+              supporting: "En Chrome está en Transmitir, guardar y compartir",
+              icon: DownloadIcon,
+            },
+        { title: "Confirmá con Instalar" },
+      ],
+      otherwise: `¿No te aparece? Fijate ${
+        android ? "en tu pantalla de inicio" : "entre tus aplicaciones"
+      }: puede que ya esté instalada.`,
+    }
+  }
+
+  return null
+}
+
+function StepRow({ number, step }: { number: number; step: Step }) {
+  const Icon = step.icon
   return (
-    <li className="flex items-center gap-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
-        {n}
-      </span>
-      <span className="flex items-center gap-1.5">{children}</span>
-    </li>
+    <ListRow
+      leading={
+        <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-xs font-medium text-secondary-foreground tabular-nums">
+          {number}
+        </span>
+      }
+      title={<span className="whitespace-normal">{step.title}</span>}
+      supporting={step.supporting}
+      trailing={
+        <span
+          className={cn(
+            "flex size-10 items-center justify-center rounded-xl",
+            Icon ? "bg-muted text-foreground" : "bg-primary text-primary-foreground",
+          )}
+        >
+          {Icon ? <Icon /> : <LogoMark className="size-6" />}
+        </span>
+      }
+    />
   )
 }
 
@@ -52,9 +196,9 @@ function openInSafari() {
 async function copyAppUrl() {
   try {
     await navigator.clipboard.writeText(window.location.origin)
-    toast.success("Link copiado — pegalo en Safari")
+    toast.success("Link copiado. Pegalo en Safari.")
   } catch {
-    toast.error("No se pudo copiar. El link es " + window.location.host)
+    toast.error("No se pudo copiar el link: " + window.location.host)
   }
 }
 
@@ -71,115 +215,49 @@ export function InstallInstructions({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const guide = guideFor(state)
+  if (!guide) return null
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        {state === "ios" && (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={guide.title}
+      description={guide.description}
+      closeButton
+      footer={
+        guide.safari && (
           <>
-            <DialogHeader>
-              <DialogTitle>Instalar en tu iPhone</DialogTitle>
-              <DialogDescription>
-                Safari no tiene un botón automático, pero son dos toques.
-              </DialogDescription>
-            </DialogHeader>
-            <ol className="space-y-3 text-sm">
-              <Step n={1}>
-                Tocá <ShareIcon className="size-4 shrink-0" /> Compartir en la
-                barra de Safari.
-              </Step>
-              <Step n={2}>
-                Elegí <PlusSquareIcon className="size-4 shrink-0" /> Agregar a
-                inicio.
-              </Step>
-              <Step n={3}>
-                <span>Confirmá con Agregar. Listo, queda como una app más.</span>
-              </Step>
-            </ol>
+            <Button variant="ghost" className="text-primary" onClick={copyAppUrl}>
+              <ContentCopyIcon />
+              Copiar el link
+            </Button>
+            <Button variant="secondary" onClick={openInSafari}>
+              <ExploreIcon />
+              Abrir en Safari
+            </Button>
           </>
-        )}
-
-        {state === "ios-other" && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Abrila en Safari para instalarla</DialogTitle>
-              <DialogDescription>
-                iOS solo le permite a Safari agregar apps a la pantalla de
-                inicio. No es un límite de Padel Galaxy: ningún navegador puede
-                hacerlo en iPhone.
-              </DialogDescription>
-            </DialogHeader>
-            <ol className="space-y-3 text-sm">
-              <Step n={1}>Abrí este mismo link en Safari.</Step>
-              <Step n={2}>
-                Ahí tocá <ShareIcon className="size-4 shrink-0" /> Compartir →{" "}
-                <PlusSquareIcon className="size-4 shrink-0" /> Agregar a inicio.
-              </Step>
-            </ol>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-              <Button onClick={openInSafari} className="gap-2">
-                <CompassIcon className="size-4" />
-                Abrir en Safari
-              </Button>
-              <Button variant="outline" onClick={copyAppUrl} className="gap-2">
-                <CopyIcon className="size-4" />
-                Copiar el link
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Si el botón no hace nada, copiá el link y pegalo en Safari a
-              mano — iOS no le da a los navegadores una forma oficial de
-              abrirse entre sí.
-            </p>
-          </>
-        )}
-
-        {state === "manual" && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Instalar desde el menú del navegador</DialogTitle>
-              <DialogDescription>
-                Tu navegador no nos dio el diálogo de instalación. Suele pasar
-                si ya la tenés instalada, o si cerraste el cartel de instalar
-                alguna vez — Chrome deja de ofrecerlo por un tiempo.
-              </DialogDescription>
-            </DialogHeader>
-            <ol className="space-y-3 text-sm">
-              <Step n={1}>
-                Abrí el menú <MoreVerticalIcon className="size-4 shrink-0" /> del
-                navegador.
-              </Step>
-              <Step n={2}>
-                <span>Elegí "Instalar aplicación" o "Agregar a pantalla principal".</span>
-              </Step>
-              <Step n={3}>
-                <span>
-                  Si no aparece, fijate en tu pantalla de inicio: puede que ya
-                  esté instalada.
-                </span>
-              </Step>
-            </ol>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+        )
+      }
+    >
+      <ol data-slot="list" className="flex flex-col gap-0.5">
+        {guide.steps.map((step, i) => (
+          <StepRow key={step.title} number={i + 1} step={step} />
+        ))}
+      </ol>
+      {guide.otherwise && (
+        <p className="px-4 pt-4 text-sm text-pretty text-muted-foreground">{guide.otherwise}</p>
+      )}
+    </ResponsiveDialog>
   )
 }
 
-type ButtonProps = {
-  /**
-   * The landing page paints its own hardcoded light palette instead of the
-   * app's theme tokens, so it passes matching zinc classes rather than
-   * inheriting the ghost variant's foreground/accent colours.
-   */
-  className?: string
-}
-
 /**
- * Persistent, low-key install entry point — the "simple promotion" pattern.
+ * Persistent, low-key install entry point, the "simple promotion" pattern.
  * Renders nothing unless the browser can actually install (or is iOS Safari,
  * where the user has to do it by hand through the Share sheet).
  */
-export function InstallAppButton({ className }: ButtonProps) {
+export function InstallAppButton({ className }: { className?: string }) {
   const state = useInstallState()
   const { trigger, showIosHelp, setShowIosHelp } = useInstallAction(state)
 
@@ -189,32 +267,25 @@ export function InstallAppButton({ className }: ButtonProps) {
     <>
       <Button
         variant="ghost"
-        size="sm"
         aria-label="Instalar app"
-        title="Instalar Padel Galaxy en este dispositivo"
         onClick={trigger}
-        className={cn("gap-1.5 px-2 sm:px-3", className)}
+        className={cn("min-w-12 px-3 text-primary has-[>svg:first-child]:pl-3", className)}
       >
-        <DownloadIcon className="size-4" />
-        <span className="hidden text-sm sm:inline">Instalar</span>
+        <DownloadIcon />
+        <span className="hidden sm:inline">Instalar</span>
       </Button>
-      <InstallInstructions
-        state={state}
-        open={showIosHelp}
-        onOpenChange={setShowIosHelp}
-      />
+      <InstallInstructions state={state} open={showIosHelp} onOpenChange={setShowIosHelp} />
     </>
   )
 }
 
 /**
- * Phone-sized install promotion. The app header runs out of room well before
- * a 390px viewport, so on phones the invitation moves out of the chrome and
- * into a dismissible bar pinned above the fold's bottom edge.
+ * Phone-sized install promotion. On phones the app bar belongs to the page's
+ * title, so the invitation is a line above the content.
  *
  * Deliberately NOT a modal: an interstitial that blocks the app is the
  * "aggressive" pattern, and it costs more engagement than it wins installs.
- * Dismissal is permanent (see `useInstallBannerDismissed`); the user menu
+ * Dismissal is permanent (see `useInstallBannerDismissed`); the account menu
  * keeps the door open afterwards.
  */
 export function InstallAppBanner() {
@@ -223,49 +294,39 @@ export function InstallAppBanner() {
   const { trigger, showIosHelp, setShowIosHelp } = useInstallAction(state)
 
   // "manual" usually means already-installed; nagging there would be noise.
-  // The user-menu entry still covers it.
+  // The account menu entry still covers it.
   const actionable = state === "prompt" || state === "ios" || state === "ios-other"
   if (dismissed || !actionable) return null
 
   return (
     <>
       <div
-        // In the flow at the top of the page, not floating: the bottom edge
-        // belongs to the navigation bar and the page's own actions.
-        // sm:hidden — above this width the header button is visible and a
-        // banner would just be a second ask for the same thing.
-        className="mx-4 mt-2 flex items-center gap-3 rounded-2xl bg-secondary/60 p-3 sm:hidden"
         role="region"
         aria-label="Instalar la app"
+        className={cn(
+          // Phones only: on a wider screen the account menu is enough. One
+          // banner at a time, too: verifying the email comes first.
+          "mx-4 mt-2 flex h-12 items-center rounded-2xl bg-secondary/60 pl-4 text-secondary-foreground sm:hidden [[data-slot=verify-email-banner]~&]:hidden",
+          // Chrome's offer arrives when the page is already on screen.
+          state === "prompt" &&
+            "overflow-hidden transition-[height,margin,opacity] duration-300 starting:mt-0 starting:h-0 starting:opacity-0 motion-reduce:transition-none",
+        )}
       >
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card">
-          <DownloadIcon className="size-4 text-primary" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium leading-tight">
-            Instalá Padel Galaxy
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Queda como una app, sin barra del navegador.
-          </p>
-        </div>
-        <Button size="sm" onClick={trigger} className="shrink-0">
+        <InstallMobileIcon className="mr-3 size-5 shrink-0" />
+        <p className="min-w-0 flex-1 truncate text-sm font-medium">Instalá Padel Galaxy</p>
+        <Button variant="ghost" className="px-3 text-primary" onClick={trigger}>
           Instalar
         </Button>
-        <button
-          type="button"
-          onClick={() => setInstallBannerDismissed(true)}
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label="No mostrar más"
-          className="shrink-0 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+          onClick={() => setInstallBannerDismissed(true)}
         >
-          <XIcon className="size-4" />
-        </button>
+          <CloseIcon className="size-5" />
+        </Button>
       </div>
-      <InstallInstructions
-        state={state}
-        open={showIosHelp}
-        onOpenChange={setShowIosHelp}
-      />
+      <InstallInstructions state={state} open={showIosHelp} onOpenChange={setShowIosHelp} />
     </>
   )
 }

@@ -1,210 +1,244 @@
 import * as React from "react"
 import { Link } from "react-router"
-import {
-  ArrowRightIcon,
-  CheckCircle2Icon,
-  ClockIcon,
-  MailIcon,
-  UserIcon,
-} from "lucide-react"
 
-import { Card, CardContent } from "@/components/ui/card"
-import { SearchField } from "@/components/ui/search-field"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Heading, Text } from "@/components/ui/typography"
+import { GroupIcon, SearchIcon } from "@/components/icons"
+import { useAddressSearch } from "@/components/history/use-address-search"
 import { PageContainer } from "@/components/page-container"
+import { shortDate } from "@/components/player/history"
+import {
+  accountState,
+  groupByLetter,
+  searchRoster,
+  type AccountState,
+  type RosterSection,
+} from "@/components/player/roster"
+import { useRememberedState } from "@/hooks/use-remembered-state"
+import { PageHeader } from "@/components/shell/page-header"
+import { Button } from "@/components/ui/button"
+import { ChipRow, FilterChip } from "@/components/ui/chip"
+import { EmptyState } from "@/components/ui/empty-state"
+import { List, ListRow, ListSection } from "@/components/ui/list"
+import { Monogram } from "@/components/ui/monogram"
+import { Skeleton } from "@/components/ui/skeleton"
 import { usePlayers } from "@/hooks/use-players"
-import { normalizeName, type PlayerRecord } from "@/lib/players"
+import type { PlayerRecord } from "@/lib/players"
 import { cn } from "@/lib/utils"
 
-type StatusFilter = "all" | "linked" | "invited" | "none"
-
-const STATUS_LABELS: Record<StatusFilter, string> = {
-  all: "Todos",
-  linked: "Vinculados",
-  invited: "Invitados",
-  none: "Sin invitar",
-}
-
-function getStatus(p: PlayerRecord): "linked" | "invited" | "none" {
-  if (p.linkedUid) return "linked"
-  if (p.invitedAt) return "invited"
-  return "none"
-}
+const STATES: { value: AccountState; label: string }[] = [
+  { value: "linked", label: "Con cuenta" },
+  { value: "invited", label: "Invitados" },
+  { value: "none", label: "Sin invitar" },
+]
 
 export function JugadoresPage() {
   const { players, hydrated } = usePlayers()
-  const [search, setSearch] = React.useState("")
-  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all")
+  // Another page's search box can send them here with something to look for.
+  const [search, setSearch] = useAddressSearch("roster-search")
+  const [state, setState] = useRememberedState<AccountState | null>("roster-state", null)
 
-  const filtered = React.useMemo(() => {
-    const q = normalizeName(search)
-    return players.filter((p) => {
-      if (q && !p.nameLower.includes(q)) return false
-      if (statusFilter !== "all" && getStatus(p) !== statusFilter) return false
-      return true
-    })
-  }, [players, search, statusFilter])
+  const narrowed = search.trim() !== "" || state !== null
+  const found = React.useMemo(() => searchRoster(players, search), [players, search])
+  const shown = React.useMemo(
+    () => (state ? found.filter((p) => accountState(p) === state) : found),
+    [found, state],
+  )
+  const sections = React.useMemo(() => (narrowed ? [] : groupByLetter(shown)), [shown, narrowed])
+
+  const results = shown.length === 1 ? "1 jugador" : `${shown.length} jugadores`
+
+  if (hydrated && players.length === 0) {
+    return (
+      <PageContainer>
+        <PageHeader title="Jugadores" />
+        <EmptyState
+          icon={GroupIcon}
+          title="Todavía no tenés jugadores"
+          action={
+            <Button asChild>
+              <Link to="/pozos/nuevo">Crear un pozo</Link>
+            </Button>
+          }
+        >
+          Se agregan solos cuando escribís sus nombres en un pozo o en una clase.
+        </EmptyState>
+      </PageContainer>
+    )
+  }
 
   return (
-    <PageContainer>
-      <div className="flex flex-col gap-1">
-        <Heading level="h1">Jugadores</Heading>
-        <Text variant="muted">
-          Tu roster de jugadores. Vinculá sus cuentas y mirá su evolución.
-        </Text>
-      </div>
+    <PageContainer className="space-y-4">
+      <PageHeader
+        title="Jugadores"
+        search={{ value: search, onChange: setSearch, placeholder: "Buscar jugadores" }}
+      />
 
-      <Card>
-        <CardContent className="space-y-4 py-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <SearchField
-              placeholder="Buscar por nombre…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)} className="w-full sm:max-w-xs"
+      {hydrated ? (
+        <>
+          <ChipRow role="group" aria-label="Filtrar por cuenta">
+            {STATES.map(({ value, label }) => (
+              <FilterChip
+                key={value}
+                selected={state === value}
+                onClick={() => setState(state === value ? null : value)}
+                className={cn("gap-1.5 pr-2.5", state === value ? "pl-1.5" : "pl-2.5")}
+              >
+                {label}{" "}
+                <span className="font-normal tabular-nums">
+                  {found.filter((p) => accountState(p) === value).length}
+                </span>
+              </FilterChip>
+            ))}
+          </ChipRow>
+
+          <p role="status" className="sr-only">
+            {narrowed && results}
+          </p>
+
+          {shown.length === 0 ? (
+            <EmptyState
+              icon={SearchIcon}
+              title="Ningún jugador coincide"
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearch("")
+                    setState(null)
+                  }}
+                >
+                  Borrar filtros
+                </Button>
+              }
             />
-            <Tabs
-              value={statusFilter}
-              onValueChange={(v) => setStatusFilter(v as StatusFilter)}
-            >
-              <TabsList className="grid w-full grid-cols-4 sm:w-auto">
-                {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((s) => (
-                  <TabsTrigger key={s} value={s} className="text-xs">
-                    {STATUS_LABELS[s]}
-                  </TabsTrigger>
+          ) : narrowed ? (
+            <ListSection title={results}>
+              <List>
+                {shown.map((p) => (
+                  <PlayerRow key={p.id} player={p} accountShown={state !== "linked"} />
                 ))}
-              </TabsList>
-            </Tabs>
-          </div>
-
-          {hydrated && players.length === 0 ? (
-            <EmptyState />
-          ) : hydrated && filtered.length === 0 ? (
-            <NoMatchesHint />
+              </List>
+            </ListSection>
           ) : (
-            <PlayersTable players={filtered} />
+            <AddressBook sections={sections} />
           )}
-        </CardContent>
-      </Card>
+        </>
+      ) : (
+        <RosterSkeleton />
+      )}
     </PageContainer>
   )
 }
 
-function PlayersTable({ players }: { players: PlayerRecord[] }) {
+/** A group per letter on phones. On wide screens the letters go to the side
+ *  and the names are one list from top to bottom. */
+function AddressBook({ sections }: { sections: RosterSection[] }) {
   return (
-    <div className="-mx-4 overflow-hidden rounded-md border sm:mx-0">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="pl-4">Jugador</TableHead>
-            <TableHead>Estado</TableHead>
-            <TableHead className="hidden sm:table-cell">Email</TableHead>
-            <TableHead className="hidden pr-4 text-right sm:table-cell">Ver</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {players.map((p) => {
-            const status = getStatus(p)
-            return (
-              <TableRow key={p.id}>
-                <TableCell className="pl-4 font-medium">
-                  {/* The name is the row's tap target on phones (the "Ver"
-                      column is hidden there), so it fills 44 px. */}
-                  <Link
-                    to={`/jugadores/${p.id}`}
-                    className="flex min-h-11 items-center gap-2 hover:underline sm:inline-flex sm:min-h-0"
-                  >
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                      <UserIcon className="size-3.5" />
-                    </span>
-                    {p.name}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  <StatusBadge status={status} />
-                </TableCell>
-                <TableCell className="hidden truncate text-muted-foreground sm:table-cell">
-                  {p.invitedEmail ?? "—"}
-                </TableCell>
-                <TableCell className="hidden pr-4 text-right sm:table-cell">
-                  <Link
-                    to={`/jugadores/${p.id}`}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                  >
-                    Abrir
-                    <ArrowRightIcon className="size-3" />
-                  </Link>
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
+    <div className="space-y-1 lg:space-y-0.5">
+      {sections.map(({ letter, players }, i) => {
+        const id = `letra-${letter === "#" ? "otros" : letter}`
+        return (
+          <section
+            key={letter}
+            aria-labelledby={id}
+            className="space-y-1 lg:grid lg:grid-cols-[2.5rem_minmax(0,1fr)] lg:space-y-0"
+          >
+            <h2
+              id={id}
+              className="flex h-6 items-center px-4 text-sm font-medium text-muted-foreground lg:h-14 lg:px-1"
+            >
+              {letter}
+            </h2>
+            <List>
+              {players.map((p, j) => (
+                <PlayerRow
+                  key={p.id}
+                  player={p}
+                  className={cn(
+                    (i > 0 || j > 0) && "lg:first:rounded-t-[4px]",
+                    (i < sections.length - 1 || j < players.length - 1) &&
+                      "lg:last:rounded-b-[4px]",
+                  )}
+                />
+              ))}
+            </List>
+          </section>
+        )
+      })}
     </div>
   )
 }
 
-function StatusBadge({ status }: { status: "linked" | "invited" | "none" }) {
-  const config = {
-    linked: {
-      label: "Vinculado",
-      icon: CheckCircle2Icon,
-      cls: "text-emerald-700 bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-900/40",
-    },
-    invited: {
-      label: "Invitado",
-      icon: ClockIcon,
-      cls: "text-muted-foreground bg-muted",
-    },
-    none: {
-      label: "Sin invitar",
-      icon: MailIcon,
-      cls: "text-muted-foreground bg-muted/60",
-    },
-  }[status]
-  const Icon = config.icon
+/** Only what sets a player apart: most of them have no account, and that
+ *  goes without saying. */
+function accountNote(player: PlayerRecord): { short: string; long: string } | null {
+  switch (accountState(player)) {
+    case "linked":
+      return { short: "Con cuenta", long: "Con cuenta" }
+    case "invited": {
+      const date = shortDate(player.invitedAt!)
+      return { short: `Invitado el ${date}`, long: `Invitación enviada el ${date}` }
+    }
+    case "none":
+      return null
+  }
+}
+
+/** Two lines, or one with columns where they fit. */
+function PlayerRow({
+  player,
+  accountShown = true,
+  className,
+}: {
+  player: PlayerRecord
+  /** False when the filter already says it of all of them. */
+  accountShown?: boolean
+  className?: string
+}) {
+  const note = accountShown ? accountNote(player) : null
+  const email = player.invitedEmail
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-        config.cls,
-      )}
-    >
-      <Icon className="size-3" />
-      {config.label}
-    </span>
+    <ListRow
+      to={`/jugadores/${player.id}`}
+      leading={<Monogram name={player.name} />}
+      title={player.name}
+      supporting={note && <span className="lg:hidden">{note.long}</span>}
+      trailing={
+        (email || note) && (
+          <>
+            {email && <span className="hidden max-w-64 truncate sm:block lg:hidden">{email}</span>}
+            <span className="hidden w-64 truncate lg:block xl:w-80">{email}</span>
+            {accountShown && <span className="hidden w-32 lg:block">{note?.short}</span>}
+          </>
+        )
+      }
+      className={cn("lg:*:py-2", className)}
+    />
   )
 }
 
-function EmptyState() {
+function RosterSkeleton() {
   return (
-    <div className="flex flex-col items-center gap-2 py-10 text-center">
-      <div className="rounded-full bg-muted p-3 text-muted-foreground">
-        <UserIcon className="size-6" />
+    <div role="status" aria-busy="true" aria-label="Cargando" className="space-y-4">
+      <div className="flex gap-2 py-2">
+        <Skeleton className="h-8 w-28 rounded-lg" />
+        <Skeleton className="h-8 w-24 rounded-lg" />
+        <Skeleton className="h-8 w-28 rounded-lg" />
       </div>
-      <Text className="text-base font-semibold">Todavía no tenés jugadores</Text>
-      <Text variant="muted" className="max-w-md text-sm">
-        Los jugadores se crean automáticamente cuando armás tu primer pozo y
-        escribís sus nombres. Después aparecen acá.
-      </Text>
-    </div>
-  )
-}
-
-function NoMatchesHint() {
-  return (
-    <div className="py-10 text-center">
-      <Text variant="muted" className="text-sm">
-        Ningún jugador coincide con el filtro.
-      </Text>
+      <div className="space-y-1 lg:grid lg:grid-cols-[2.5rem_minmax(0,1fr)] lg:space-y-0">
+        <div className="flex h-6 items-center px-4 lg:h-14 lg:px-1">
+          <Skeleton className="size-4" />
+        </div>
+        <List aria-hidden>
+          {Array.from({ length: 10 }, (_, i) => (
+            <ListRow
+              key={i}
+              leading={<Skeleton className="size-10 rounded-full" />}
+              title={<Skeleton className="my-1 h-4 w-32" />}
+              className="lg:*:py-2"
+            />
+          ))}
+        </List>
+      </div>
     </div>
   )
 }

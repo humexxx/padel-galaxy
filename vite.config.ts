@@ -1,4 +1,4 @@
-import { defineConfig } from "vite"
+import { defineConfig, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { execSync } from "node:child_process"
@@ -33,8 +33,24 @@ const pkg = JSON.parse(readFileSync("./package.json", "utf8")) as {
 // rather than pointing at a tree that isn't what's running.
 const dirty = git("status --porcelain", "") !== ""
 
+/**
+ * Moves the stylesheet from the head to the end of the body. In the head it
+ * holds the first paint until it arrives, and the start screen doesn't need
+ * it. The app does, and waits for it itself (src/styles-ready.ts).
+ */
+const stylesheetAfterSplash: Plugin = {
+  name: "stylesheet-after-splash",
+  transformIndexHtml: {
+    order: "post",
+    handler(html) {
+      const link = html.match(/ *<link rel="stylesheet"[^>]*>\n/)?.[0]
+      return link ? html.replace(link, "").replace("  </body>", `${link}  </body>`) : html
+    },
+  },
+}
+
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), stylesheetAfterSplash],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __APP_BUILD__: JSON.stringify(git("rev-list --count HEAD", "0")),
@@ -63,6 +79,12 @@ export default defineConfig(({ command }) => ({
     ],
   },
   build: {
+    // One stylesheet. A page with a small one of its own would leave a blank
+    // screen, between the start screen and the page, until that one arrives.
+    cssCodeSplit: false,
+    // Fonts always as files: inlined, the small ones (scripts nobody here
+    // reads) would travel inside the CSS that every visit waits for.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
     rolldownOptions: {
       output: {
         // Vendor code that every signed-in page loads gets its own files,

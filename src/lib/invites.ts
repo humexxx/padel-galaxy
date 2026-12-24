@@ -57,7 +57,7 @@ export async function sendPlayerInvite(input: {
         todos los pozos en los que jugaste, tu evolución a lo largo del tiempo y tu ranking.
       </p>
       <p style="margin: 24px 0;">
-        <a href="${appUrl}/login"
+        <a href="${appUrl}/login?mode=signup"
            style="display: inline-block; background: #5567c5; color: white; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600;">
           Crear mi cuenta
         </a>

@@ -9,3 +9,15 @@ export function cn(...inputs: ClassValue[]) {
 export function safeNextPath(raw: string | null): string | null {
   return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : null
 }
+
+/** "Ana Paz" and "ana.paz@…" are both AP. */
+export function initialsFrom(name: string): string {
+  return (
+    name
+      .split(/[ @.]/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "P"
+  )
+}

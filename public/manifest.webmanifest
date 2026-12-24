@@ -8,8 +8,8 @@
   "start_url": "/pozos",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#131314",
-  "theme_color": "#131314",
+  "background_color": "#f0f4f9",
+  "theme_color": "#f0f4f9",
   "categories": ["sports"],
   "icons": [
     {

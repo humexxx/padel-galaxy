@@ -1,6 +1,5 @@
-import type { CSSProperties, ReactNode } from "react"
+import type { CSSProperties } from "react"
 
-import { cn } from "@/lib/utils"
 import { useShootingStarsEnabled } from "@/lib/preferences"
 
 type ShootingStar = {
@@ -57,11 +56,21 @@ const SHOOTS: ShootingStar[] = (() => {
 const SPARKLE_PATH =
   "M12 2 Q 13 11 22 12 Q 13 13 12 22 Q 11 13 2 12 Q 11 11 12 2 Z"
 
+/**
+ * Shooting stars behind everything else in the closest `isolate` parent, for
+ * those who ask for them in Configuración: they cross behind the text people
+ * are reading.
+ */
+export function ShootingStars() {
+  const enabled = useShootingStarsEnabled()
+  return enabled ? <ShootingStarsLayer /> : null
+}
+
 function ShootingStarsLayer() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
     >
       {SHOOTS.map((s, i) => {
         const rad = (s.angle * Math.PI) / 180
@@ -136,31 +145,6 @@ function ShootingStarsLayer() {
           </div>
         )
       })}
-    </div>
-  )
-}
-
-// Isolated subscriber: only this tiny component re-renders when the
-// preference changes. Keeps the StarsBackground wrapper (which contains
-// `children`) inert to toggle updates — toggling the setting won't trigger
-// a re-render of the whole app subtree.
-function ShootingStarsGate() {
-  const enabled = useShootingStarsEnabled()
-  if (!enabled) return null
-  return <ShootingStarsLayer />
-}
-
-export function StarsBackground({
-  children,
-  className,
-}: {
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <div className={cn("relative", className)}>
-      <ShootingStarsGate />
-      {children}
     </div>
   )
 }

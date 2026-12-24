@@ -1,18 +1,12 @@
 import * as React from "react"
-import { CheckIcon, ChevronsUpDownIcon, PlusIcon, UserIcon } from "lucide-react"
 
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command"
-import { ResponsiveCombo } from "@/components/ui/responsive-combo"
+import { ArrowDropDownIcon, PersonAddIcon } from "@/components/icons"
+import { FieldOutline } from "@/components/ui/field-outline"
+import { PlayerChoice } from "@/components/pozo/form/player-choice"
+import { Badge } from "@/components/ui/badge"
+import { Monogram } from "@/components/ui/monogram"
+import type { PlayerRecord } from "@/lib/players"
 import { cn } from "@/lib/utils"
-import { findPlayerByName, normalizeName, type PlayerRecord } from "@/lib/players"
 
 export type PlayerSelection = {
   /** Firestore player id if the user picked an existing record; null while
@@ -28,24 +22,25 @@ type Props = {
   /** All players the current user is allowed to see. For admins this is
    *  the whole platform roster; for regular users, just their own. */
   players: PlayerRecord[]
-  /** Player ids the user has invited into past pozos. When non-empty,
-   *  the dropdown surfaces them in a "Recientes" section above the rest.
-   *  Helpful for admins facing a long platform-wide roster who only
-   *  routinely pick a handful of regulars. */
+  /** Players from past pozos, the latest first. They open the list, so an
+   *  admin with the whole platform's roster finds the regulars at once. */
   recentIds?: ReadonlySet<string>
-  /** Player ids picked in OTHER slots of the same pozo — these are hidden
-   *  from suggestions so the user can't pick the same person twice. */
+  /** Players picked elsewhere in the same form: they aren't offered, so
+   *  nobody is picked twice. */
   excludeIds?: ReadonlySet<string>
   placeholder?: string
   /** When set, "Crear" stays available unless the typed name matches one
    *  of THIS owner's players — a namesake in another organizer's roster
    *  is a different person. */
   ownerId?: string
-  /** Optional aria-label, e.g. "Jugador 1". */
+  /** Names the field: "Jugador 1". */
   label?: string
+  /** What is wrong with it. */
+  error?: string
   disabled?: boolean
 }
 
+/** A field that holds one player, from the roster or created by typing. */
 export function PlayerCombobox({
   value,
   onChange,
@@ -55,249 +50,46 @@ export function PlayerCombobox({
   placeholder = "Buscar o crear…",
   ownerId,
   label,
+  error,
   disabled,
 }: Props) {
-  const [open, setOpen] = React.useState(false)
-  const [search, setSearch] = React.useState("")
-
-  // Suggestions: hide the players already picked in other slots, but always
-  // keep the currently-selected one visible (so the user can confirm it).
-  const suggestions = React.useMemo(() => {
-    const excluded = excludeIds ?? new Set<string>()
-    return players.filter((p) => p.id === value.id || !excluded.has(p.id))
-  }, [players, excludeIds, value.id])
-
-  // Does the typed search exactly match an existing player by normalized name?
-  // If yes, hide the "create" affordance — picking the existing one is right.
-  const typedMatchesExisting = React.useMemo(() => {
-    if (!search.trim()) return false
-    const pool = ownerId ? suggestions.filter((p) => p.ownerId === ownerId) : suggestions
-    return findPlayerByName(pool, search) !== undefined
-  }, [suggestions, search, ownerId])
-
-  const showCreate = search.trim().length > 0 && !typedMatchesExisting
-
-  function pickExisting(p: PlayerRecord) {
-    onChange({ id: p.id, name: p.name })
-    setSearch("")
-    setOpen(false)
-  }
-
-  function createNew(name: string) {
-    const trimmed = name.trim()
-    if (!trimmed) return
-    // Defer the actual Firestore write to submit-time. Until then we carry
-    // id=null + name=text so the form can render and validate the slot.
-    onChange({ id: null, name: trimmed })
-    setSearch("")
-    setOpen(false)
-  }
-
-  const displayName = value.name.trim()
-  const isExistingPlayer = Boolean(value.id)
-
-  const trigger = (
-    <button
-      type="button"
-      disabled={disabled}
-      className={cn(
-        "flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors sm:h-9",
-        "hover:bg-accent/40",
-        "focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:border-ring",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        "data-[state=open]:bg-accent/40",
-      )}
-      aria-label={label}
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-2">
-        <UserIcon
-          className={cn(
-            "size-3.5 shrink-0",
-            isExistingPlayer ? "text-primary" : "text-muted-foreground",
-          )}
-        />
-        <span
-          className={cn(
-            "truncate text-left",
-            !displayName && "text-muted-foreground",
-          )}
-        >
-          {displayName || placeholder}
-        </span>
-        {!isExistingPlayer && displayName && (
-          <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-            nuevo
-          </span>
-        )}
-      </span>
-      <ChevronsUpDownIcon className="size-4 shrink-0 text-muted-foreground" />
-    </button>
-  )
+  const valueId = React.useId()
+  const helpId = React.useId()
+  const name = value.name.trim()
 
   return (
-    <ResponsiveCombo
-      open={open}
-      onOpenChange={setOpen}
-      title={label ?? "Elegir jugador"}
-      trigger={trigger}
-    >
-      <Command
-        // Disable cmdk's default filter — we filter ourselves so we control
-        // how the "create new" row interacts with normalized search.
-        shouldFilter={false}
-      >
-        <CommandInput
-          value={search}
-          onValueChange={setSearch}
-          placeholder="Buscar o crear…"
-          autoFocus
-        />
-        <CommandList>
-          <FilteredList
-            players={suggestions}
-            search={search}
-            selectedId={value.id}
-            recentIds={recentIds}
-            onPick={pickExisting}
-          />
-          {showCreate && (
-            <>
-              {suggestions.length > 0 && <CommandSeparator />}
-              <CommandGroup heading="Nuevo">
-                <CommandItem
-                  value={`__create__${search}`}
-                  onSelect={() => createNew(search)}
-                >
-                  <PlusIcon className="size-4" />
-                  Crear &quot;{search.trim()}&quot;
-                </CommandItem>
-              </CommandGroup>
-            </>
-          )}
-          {!showCreate && suggestions.length === 0 && (
-            <CommandEmpty>Escribí un nombre…</CommandEmpty>
-          )}
-        </CommandList>
-      </Command>
-    </ResponsiveCombo>
-  )
-}
-
-function FilteredList({
-  players,
-  search,
-  selectedId,
-  recentIds,
-  onPick,
-}: {
-  players: PlayerRecord[]
-  search: string
-  selectedId: string | null
-  recentIds?: ReadonlySet<string>
-  onPick: (p: PlayerRecord) => void
-}) {
-  // Filter by search (or take a slice of the full list) FIRST, then
-  // partition into recent vs. other so the 50-item cap doesn't push
-  // recents off the visible end of a long list. Each section then keeps
-  // up to half the cap, leaving room for both — falls through to a
-  // single "Jugadores" group when there are no recents at all (cliente
-  // or fresh admin who's never created a pozo).
-  const filtered = React.useMemo(() => {
-    const key = normalizeName(search)
-    return key
-      ? players.filter((p) => p.nameLower.includes(key))
-      : players
-  }, [players, search])
-
-  const { recent, other } = React.useMemo(() => {
-    const r: PlayerRecord[] = []
-    const o: PlayerRecord[] = []
-    const set = recentIds
-    for (const p of filtered) {
-      if (set && set.has(p.id)) r.push(p)
-      else o.push(p)
-    }
-    // Cap each section at 50 to keep the menu height reasonable. Recents
-    // are typically <20 so this almost never bites them; "otros" gets
-    // truncated when the admin's platform roster grows large.
-    return { recent: r.slice(0, 50), other: o.slice(0, 50) }
-  }, [filtered, recentIds])
-
-  if (recent.length === 0 && other.length === 0) return null
-
-  // When there are no recents (cliente, or admin with no past pozos),
-  // collapse to one group labeled the same way the previous UI did so
-  // the empty-state still reads naturally.
-  if (recent.length === 0) {
-    return (
-      <CommandGroup heading="Jugadores">
-        {other.map((p) => (
-          <PlayerRow
-            key={p.id}
-            player={p}
-            selected={selectedId === p.id}
-            onPick={onPick}
-          />
-        ))}
-      </CommandGroup>
-    )
-  }
-
-  return (
-    <>
-      <CommandGroup heading="Recientes">
-        {recent.map((p) => (
-          <PlayerRow
-            key={p.id}
-            player={p}
-            selected={selectedId === p.id}
-            onPick={onPick}
-          />
-        ))}
-      </CommandGroup>
-      {other.length > 0 && (
-        <>
-          <CommandSeparator />
-          <CommandGroup heading="Otros jugadores">
-            {other.map((p) => (
-              <PlayerRow
-                key={p.id}
-                player={p}
-                selected={selectedId === p.id}
-                onPick={onPick}
-              />
-            ))}
-          </CommandGroup>
-        </>
-      )}
-    </>
-  )
-}
-
-function PlayerRow({
-  player,
-  selected,
-  onPick,
-}: {
-  player: PlayerRecord
-  selected: boolean
-  onPick: (p: PlayerRecord) => void
-}) {
-  return (
-    <CommandItem
-      value={player.id}
-      keywords={[player.name, player.nameLower]}
-      onSelect={() => onPick(player)}
-    >
-      <CheckIcon
-        className={cn("size-4", selected ? "opacity-100" : "opacity-0")}
+    <FieldOutline label={label} error={error} helpId={helpId} disabled={disabled}>
+      <PlayerChoice
+        value={value}
+        onChange={onChange}
+        players={players}
+        recentIds={recentIds}
+        excludeIds={excludeIds}
+        ownerId={ownerId}
+        title={label ?? "Elegir jugador"}
+        trigger={
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={label}
+            aria-describedby={[label && valueId, error && helpId].filter(Boolean).join(" ") || undefined}
+            className="peer flex size-full min-w-0 items-center gap-3 rounded-lg pr-3 pl-4 text-left text-base outline-none disabled:opacity-40"
+          >
+            {name ? (
+              <Monogram name={name} className="size-8 text-base" />
+            ) : (
+              <PersonAddIcon className="mx-1 shrink-0 text-muted-foreground" />
+            )}
+            <span id={valueId} className="flex min-w-0 flex-1 items-center gap-2">
+              <span className={cn("truncate", !name && "text-muted-foreground")}>
+                {name || placeholder}
+              </span>{" "}
+              {name && !value.id && <Badge className="ml-auto">Nuevo</Badge>}
+            </span>
+            <ArrowDropDownIcon className="shrink-0 text-muted-foreground" />
+          </button>
+        }
       />
-      <span className="truncate">{player.name}</span>
-      {player.linkedUid && (
-        <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground">
-          vinculado
-        </span>
-      )}
-    </CommandItem>
+    </FieldOutline>
   )
 }

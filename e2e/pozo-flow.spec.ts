@@ -16,29 +16,20 @@ const PLAYER_NAMES = [
 async function signIn(page: Page) {
   await page.goto("/login")
   await page.getByLabel(/email/i).fill(E2E_USER.email)
-  await page.getByLabel(/contraseña/i).fill(E2E_USER.password)
+  await page.getByLabel("Contraseña", { exact: true }).fill(E2E_USER.password)
   await page.getByRole("button", { name: /^Ingresar$/i }).click()
   await page.waitForURL("**/pozos")
 }
 
-async function fillSlotByCreating(page: Page, slotIndex: number, name: string) {
-  // Each combobox trigger has aria-label="Jugador N". Use locator() with the
-  // CSS attribute selector instead of getByRole — Playwright's role-based
-  // matcher crashes on the base-ui `<PopoverTrigger>` rendering chain with
-  // "element.matches is not a function". The aria-label attribute is set
-  // by PlayerCombobox so it's a stable hook either way.
-  await page.locator(`button[aria-label="Jugador ${slotIndex + 1}"]`).click()
-  // The popover renders a CommandInput placeholder. Scope to the visible
-  // popover via .last() — base-ui keeps the previous popover's DOM around
-  // briefly during the exit animation, so without the scope we'd race on
-  // two CommandInputs (one fading out, one fresh).
-  const input = page.getByPlaceholder(/buscar o crear/i).last()
-  await input.waitFor({ state: "visible" })
-  await input.fill(name)
-  await page.getByRole("option", { name: new RegExp(`^Crear "${name}"`) }).click()
-  // Wait for THIS popover to fully close before the loop iterates, so the
-  // next slot doesn't race against the lingering DOM of this one.
-  await input.waitFor({ state: "hidden" })
+async function addPlayersByCreating(page: Page, names: string[]) {
+  await page.getByRole("button", { name: /^Agregar jugadores/ }).click()
+  const dialog = page.getByRole("dialog", { name: "Agregar jugadores" })
+  for (const name of names) {
+    await dialog.getByPlaceholder("Buscar o crear…").fill(name)
+    await dialog.getByRole("option", { name: `Crear «${name}»` }).click()
+  }
+  await dialog.getByRole("button", { name: "Listo" }).click()
+  await dialog.waitFor({ state: "hidden" })
 }
 
 test.describe("Pozo creation flow", () => {
@@ -60,19 +51,16 @@ test.describe("Pozo creation flow", () => {
     ).toBeVisible()
 
     // Open the new-pozo form.
-    await page.getByRole("link", { name: /Crear pozo/i }).first().click()
+    await page.getByRole("link", { name: /Nuevo pozo/i }).first().click()
     await page.waitForURL("**/pozos/nuevo")
 
-    // Pozo name — leave default. Fill all 8 slots with brand-new players.
-    for (let i = 0; i < PLAYER_NAMES.length; i++) {
-      await fillSlotByCreating(page, i, PLAYER_NAMES[i])
-    }
+    // Pozo name — leave default. Fill the 8 places with brand-new players.
+    await addPlayersByCreating(page, PLAYER_NAMES)
+    await expect(page.getByText("8 jugadores en 2 canchas")).toBeVisible()
 
     // Submit. The form should redirect to /pozos/<id>.
-    const submit = page.getByRole("button", { name: /^Crear pozo$/i })
-    await expect(submit).toBeEnabled()
-    await submit.click()
-    await page.waitForURL(/\/pozos\/[\w-]+$/)
+    await page.getByRole("button", { name: /^Crear pozo$/i }).click()
+    await page.waitForURL(/\/pozos\/(?!nuevo$)[\w-]+$/)
 
     // The detail page shows the pozo title + player count.
     await expect(
@@ -85,19 +73,16 @@ test.describe("Pozo creation flow", () => {
   }) => {
     // This run leverages the players seeded by the previous test (since
     // we reuse the same Firestore emulator state across tests in the
-    // same project run). We open the form and expect the combobox to
+    // same project run). We open the form and expect the picker to
     // surface the previously-created players as suggestions.
     await signIn(page)
-    await page.getByRole("link", { name: /Crear pozo/i }).first().click()
+    await page.getByRole("link", { name: /Nuevo pozo/i }).first().click()
     await page.waitForURL("**/pozos/nuevo")
 
-    // Open the first slot and search for "Ana" — should appear as an
-    // existing roster suggestion (not a "Crear" affordance). Use a CSS
-    // attribute selector instead of getByRole — same workaround as
-    // `fillSlotByCreating` above (base-ui PopoverTrigger crashes
-    // Playwright's role-matcher).
-    await page.locator('button[aria-label="Jugador 1"]').click()
-    const input = page.getByPlaceholder(/buscar o crear/i)
+    // Search for "Ana" — should appear as an existing player (not as
+    // something to create).
+    await page.getByRole("button", { name: /^Agregar jugadores/ }).click()
+    const input = page.getByPlaceholder("Buscar o crear…")
     await input.waitFor({ state: "visible" })
     await input.fill("Ana")
 
@@ -107,7 +92,7 @@ test.describe("Pozo creation flow", () => {
       page.getByRole("option", { name: /^Ana/i }).first(),
     ).toBeVisible()
     await expect(
-      page.getByRole("option", { name: /^Crear "/i }),
+      page.getByRole("option", { name: /^Crear «/ }),
     ).toHaveCount(0)
   })
 })

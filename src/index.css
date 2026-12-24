@@ -1,27 +1,18 @@
 @import "tailwindcss";
-@import "@fontsource-variable/google-sans-flex/wght.css";
-@import "@fontsource-variable/google-sans-code/wght.css";
+@import "@fontsource-variable/google-sans-flex/rond.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone on its side. */
+@custom-variant short (@media (max-height: 30rem));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: "Google Sans Flex Variable", "Google Sans", Roboto, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "Google Sans Code Variable", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
-    Consolas, "Liberation Mono", "Courier New", monospace;
   --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -45,6 +36,24 @@
   --color-card: var(--card);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-surface-container: var(--surface-container);
+  --color-surface-bright: var(--surface-bright);
+  --color-destructive-container: var(--destructive-container);
+  --color-destructive-container-foreground: var(--destructive-container-foreground);
+  --color-success: var(--success);
+  --color-success-container: var(--success-container);
+  --color-success-container-foreground: var(--success-container-foreground);
+  --color-warning: var(--warning);
+  --color-warning-container: var(--warning-container);
+  --color-warning-container-foreground: var(--warning-container-foreground);
+  --color-gold: var(--gold);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-silver: var(--silver);
+  --color-silver-foreground: var(--silver-foreground);
+  --color-bronze: var(--bronze);
+  --color-bronze-foreground: var(--bronze-foreground);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-inverse-primary: var(--inverse-primary);
   --shadow-elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
   --shadow-elevation-2: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
   --shadow-elevation-3: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
@@ -58,30 +67,50 @@
 }
 
 /* Material 3 roles on shadcn's names, with Google's baseline blue.
- *   background  = surface            card      = surface container lowest
- *   muted       = surface container high        secondary = secondary container
+ *   background  = surface container         card      = surface bright
+ *   muted       = surface container high    secondary = secondary container
+ *   surface-bright = what floats or stands out over the bars
  *   accent      = the hover/pressed state layer on menus and list rows
- *   border      = outline variant    input     = outline (field borders) */
+ *   border      = outline variant           input     = outline (field borders)
+ * Surfaces are told apart by tone. A card needs no border or shadow. */
 :root {
-  --background: #f8fafd;
+  --background: #f0f4f9;
   --foreground: #1f1f1f;
   --card: #ffffff;
   --card-foreground: #1f1f1f;
   --popover: #ffffff;
   --popover-foreground: #1f1f1f;
-  --surface-container: #f0f4f9;
+  --surface-container: #e4eaf3;
+  --surface-bright: #ffffff;
   --primary: #0b57d0;
   --primary-foreground: #ffffff;
   --secondary: #d3e3fd;
   --secondary-foreground: #041e49;
-  --muted: #e9eef6;
+  --muted: #e6ecf5;
   --muted-foreground: #444746;
   --accent: #e9eef6;
   --accent-foreground: #1f1f1f;
   --destructive: #b3261e;
   --destructive-foreground: #ffffff;
-  --border: #dde3ea;
-  --input: #8e918f;
+  --destructive-container: #f9dedc;
+  --destructive-container-foreground: #410e0b;
+  --success: #146c2e;
+  --success-container: #c4eed0;
+  --success-container-foreground: #072711;
+  --warning: #8a5100;
+  --warning-container: #ffdf99;
+  --warning-container-foreground: #2b1700;
+  --gold: #ffe083;
+  --gold-foreground: #3d2f00;
+  --silver: #dde3ea;
+  --silver-foreground: #2b3137;
+  --bronze: #ffd8bd;
+  --bronze-foreground: #4a2500;
+  --inverse-surface: #303030;
+  --inverse-foreground: #f2f2f2;
+  --inverse-primary: #a8c7fa;
+  --border: #d3dbe5;
+  --input: #747775;
   --ring: #0b57d0;
   --chart-1: #0b57d0;
   --chart-2: #188038;
@@ -89,14 +118,6 @@
   --chart-4: #a142f4;
   --chart-5: #12a4af;
   --radius: 0.75rem;
-  --sidebar: #f0f4f9;
-  --sidebar-foreground: #1f1f1f;
-  --sidebar-primary: #0b57d0;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #d3e3fd;
-  --sidebar-accent-foreground: #041e49;
-  --sidebar-border: #dde3ea;
-  --sidebar-ring: #0b57d0;
 }
 
 .dark {
@@ -106,80 +127,137 @@
   --card-foreground: #e3e3e3;
   --popover: #282a2c;
   --popover-foreground: #e3e3e3;
-  --surface-container: #1e1f20;
+  --surface-container: #282a2c;
+  --surface-bright: #37393b;
   --primary: #a8c7fa;
   --primary-foreground: #062e6f;
-  --secondary: #0842a0;
-  --secondary-foreground: #d3e3fd;
-  --muted: #282a2c;
+  --secondary: #004a77;
+  --secondary-foreground: #c2e7ff;
+  --muted: #2d2f31;
   --muted-foreground: #c4c7c5;
   --accent: #333537;
   --accent-foreground: #e3e3e3;
   --destructive: #f2b8b5;
   --destructive-foreground: #601410;
+  --destructive-container: #8c1d18;
+  --destructive-container-foreground: #f9dedc;
+  --success: #6dd58c;
+  --success-container: #0f5223;
+  --success-container-foreground: #c4eed0;
+  --warning: #ffb95c;
+  --warning-container: #633b00;
+  --warning-container-foreground: #ffdf99;
+  --gold: #6b5300;
+  --gold-foreground: #ffe083;
+  --silver: #4a4f55;
+  --silver-foreground: #e3e8ee;
+  --bronze: #713a12;
+  --bronze-foreground: #ffd8bd;
+  --inverse-surface: #e3e3e3;
+  --inverse-foreground: #303030;
+  --inverse-primary: #0b57d0;
   --border: #444746;
   --input: #8e918f;
   --ring: #a8c7fa;
-  --chart-1: #a8c7fa;
-  --chart-2: #6dd58c;
-  --chart-3: #ffb95c;
-  --chart-4: #d7aefb;
-  --chart-5: #78d9ec;
-  --sidebar: #1e1f20;
-  --sidebar-foreground: #e3e3e3;
-  --sidebar-primary: #a8c7fa;
-  --sidebar-primary-foreground: #062e6f;
-  --sidebar-accent: #0842a0;
-  --sidebar-accent-foreground: #d3e3fd;
-  --sidebar-border: #444746;
-  --sidebar-ring: #a8c7fa;
+  --chart-1: #4079f2;
+  --chart-2: #04b057;
+  --chart-3: #f87000;
+  --chart-4: #a55dad;
+  --chart-5: #1db0cc;
 }
 
-/* Height of the phone's bottom navigation bar, home indicator included.
- * Anything pinned above it (FAB, sticky action bars) offsets by this; from
- * `sm` up the bar is replaced by the side rail and the offset is zero. */
-:root {
-  --bottom-nav: calc(4rem + env(safe-area-inset-bottom));
-}
-@media (min-width: 40rem) {
-  :root {
-    --bottom-nav: 0px;
-  }
+/* In the dark, height is lightness: what opens on top of the page, and the
+ * cards inside it, each go one tone up. */
+.dark
+  :is(
+    [data-slot="sheet-content"],
+    [data-slot="sheet-edge"],
+    [data-slot="dialog-content"],
+    [data-slot="popover-content"],
+    [data-slot="navigation-drawer"]
+  ) {
+  --background: #1e1f20;
+  --card: #2d2f31;
+  --muted: #3c4043;
 }
 
-/* Phones, while a field has the keyboard (see src/lib/keyboard.ts): nothing
- * stays pinned to the bottom edge, because iOS can strand pinned bars
- * mid-screen when the keyboard closes. The navigation bar and FAB step
- * aside and the action bar returns to the flow, right under the cards. */
+/* The signed-in app is a frame the size of the screen in which only the
+ * content scrolls (see components/shell/app-shell.tsx). Nothing in it is
+ * `fixed` or `sticky` to the browser's viewport. */
+html[data-shell],
+html[data-shell] body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* Safari paints the area under its toolbar, and around the keyboard, with
+ * this colour: make it the continuation of whatever is at the bottom of the
+ * screen. The bars step aside while the keyboard is up. */
+html[data-shell] {
+  background-color: var(--background);
+}
+html[data-shell]:not([data-keyboard="open"]):has(
+    [data-slot="navigation-bar"],
+    [data-slot="bottom-bar"]:not(:empty)
+  ):not(:has([data-slot="sheet-content"], [data-slot="full-screen-content"])),
+html[data-shell]:not([data-keyboard="open"]):has(
+    [data-slot="full-screen-content"] > [data-slot="sheet-footer"]
+  ):not(:has([data-slot="sheet-content"])) {
+  background-color: var(--surface-container);
+}
+html[data-shell] body {
+  background-color: transparent;
+}
+
+/* Room for the home indicator, taken by whichever row is last on screen. */
+[data-slot="app-shell"] {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
 @media (max-width: 39.99rem) {
-  html[data-keyboard="open"] {
-    --bottom-nav: 0px;
+  [data-slot="app-shell"][data-top-level] {
+    --safe-bottom: 0px;
   }
-  html[data-keyboard="open"] [data-slot="bottom-nav"],
-  html[data-keyboard="open"] [data-slot="fab"] {
-    display: none;
-  }
-  html[data-keyboard="open"] [data-slot="action-bar"] {
-    position: static;
-  }
-  /* Focus scrolling keeps a field clear of the bars at the bottom. */
-  html {
-    scroll-padding-bottom: calc(var(--bottom-nav) + 7rem);
-  }
+}
+[data-slot="app-shell"] main:has(~ * > [data-slot="bottom-bar"]:not(:empty)),
+html[data-keyboard="open"] [data-slot="app-shell"] {
+  --safe-bottom: 0px;
+}
+
+/* Lifts a snackbar over the buttons of an open sheet. */
+html:has([data-slot="sheet-footer"]) {
+  --sheet-footer: 9rem;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    /* WebKit goes back to `auto` at every element that scrolls. */
+    touch-action: inherit;
   }
   html {
     @apply font-sans;
+    /* No zoom on a quick second tap. */
+    touch-action: manipulation;
+  }
+  /* Installed, it doesn't zoom at all, like any other app: two thumbs typing
+   * scores would leave it enlarged, with its bars off the screen. In the
+   * browser one can still pinch. */
+  @media (display-mode: standalone) {
+    html {
+      touch-action: pan-x pan-y;
+    }
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
     /* No grey flash on tap: the components draw their own pressed state. */
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
+  }
+  /* The rounded cut of Google Sans Flex, for large figures: the clock, a
+   * score, a total. */
+  .font-rounded {
+    font-variation-settings: "ROND" 100;
   }
   code,
   kbd,
@@ -215,5 +293,32 @@
   [data-shooting-star] {
     animation: none !important;
     opacity: 0 !important;
+  }
+  /* What `animate-in` and `animate-out` open and close only fades. */
+  * {
+    --tw-enter-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+  }
+}
+
+/* High contrast drops every background and shadow, which is how the app
+ * draws the focus, what is selected and the edges of a control. */
+@media (forced-colors: active) {
+  :is(button, input, textarea, [role="dialog"], [role="menu"]) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+  :focus-visible:not(main, [role="dialog"], [role="menu"]) {
+    outline: 3px solid Highlight !important;
+    /* Inside: a list would clip it. */
+    outline-offset: -3px !important;
+  }
+  :is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]) {
+    background-color: Highlight !important;
+    outline-color: CanvasText !important;
   }
 }

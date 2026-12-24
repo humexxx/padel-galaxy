@@ -81,8 +81,7 @@ function userDoc(uid: string) {
 
 /**
  * Subscribe to a user's profile doc. Resolves with `null` (and `hydrated:
- * true`) if the doc doesn't exist yet — the caller can then choose to
- * create it on first edit.
+ * true`) if the doc doesn't exist yet: the first sign-in is creating it.
  */
 export function subscribeUserProfile(
   uid: string,
@@ -98,38 +97,31 @@ export function subscribeUserProfile(
   )
 }
 
-type UpsertInput = {
+type ProfileEdit = {
   uid: string
   displayName?: string
   preferredSide?: PreferredSide
 }
 
 /**
- * Idempotent upsert. Creates the doc on first call (with sensible defaults
- * for fields the caller didn't pass) and merges otherwise. Always bumps
- * `updatedAt`; only sets `createdAt` on creation.
+ * Saves what the user edits about themselves; only the fields passed. The
+ * doc is there since they signed in (see `ensureUserProfile`), and the rules
+ * wouldn't let this create one: it needs the email and the role too.
  */
 export async function saveUserProfile({
   uid,
   displayName,
   preferredSide,
-}: UpsertInput): Promise<void> {
-  const now = Date.now()
+}: ProfileEdit): Promise<void> {
   const patch: Record<string, unknown> = {
-    uid,
-    updatedAt: now,
+    updatedAt: Date.now(),
     // serverTimestamp() runs the merge atomically on the server — useful
     // for ordering/audit even though the typed shape uses client millis.
     _updatedAtServer: serverTimestamp(),
   }
   if (typeof displayName === "string") patch.displayName = displayName.trim()
   if (preferredSide) patch.preferredSide = preferredSide
-  // setDoc with merge:true creates the doc if missing and updates fields in
-  // place otherwise. We seed `createdAt` only when the doc is new — Firestore
-  // ignores the field if we mark it as `serverTimestamp` and the field
-  // already exists via the merge contract.
-  patch.createdAt = patch.createdAt ?? now
-  await setDoc(userDoc(uid), patch, { merge: true })
+  await updateDoc(userDoc(uid), patch)
   // Propagate name changes to the linked /players doc so future pozos
   // pick up the new name. Past pozos keep their snapshot — see the
   // doc comment on `syncLinkedPlayerName`.
@@ -435,7 +427,7 @@ export async function setUserRole(uid: string, role: UserRole): Promise<void> {
 
 /**
  * Subscribe to all admin-tier users (admin or superadmin). Used by the
- * /admin "Admins actuales" table. Two separate queries because Firestore
+ * /admin "Administradores" list. Two separate queries because Firestore
  * `in` queries don't compose well with orderBy.
  */
 export function subscribeAdmins(
@@ -452,7 +444,7 @@ export function subscribeAdmins(
 
 /**
  * Subscribe to all player-tier users ("clientes"). Used by the /admin
- * "Clientes registrados" table so the superadmin can promote them without
+ * "Usuarios" list so the superadmin can promote them without
  * retyping their email. Same rule footprint as `subscribeAdmins`: only
  * admin-tier callers can read other users' docs.
  */

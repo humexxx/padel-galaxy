@@ -48,7 +48,7 @@ function createBoolPref(key: string, defaultValue: boolean) {
   return { read, set, usePref }
 }
 
-const shootingStars = createBoolPref("pg.shooting-stars-enabled", true)
+const shootingStars = createBoolPref("pg.shooting-stars-enabled", false)
 export const setShootingStarsEnabled = shootingStars.set
 export const useShootingStarsEnabled = shootingStars.usePref
 

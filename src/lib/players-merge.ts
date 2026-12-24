@@ -78,12 +78,10 @@ export async function mergePlayers(
   target: PlayerRecord,
 ): Promise<{ pozosUpdated: number }> {
   if (source.id === target.id) {
-    throw new Error("No podés fusionar un jugador consigo mismo.")
+    throw new Error("No podés fusionar un jugador consigo mismo")
   }
   if (isMergeBlocked(source, target)) {
-    throw new Error(
-      "Los dos registros están vinculados a cuentas distintas — no se pueden fusionar.",
-    )
+    throw new Error("Los dos jugadores tienen cuentas distintas, no se pueden fusionar")
   }
 
   const snap = await getDocs(collection(db, "pozos"))

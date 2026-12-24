@@ -13,15 +13,17 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
 import { useIsMobile } from "@/hooks/use-media-query"
+import { cn } from "@/lib/utils"
 
 export type ConfirmAction = {
   label: string
   onSelect: () => void
-  /** Red — the choice that deletes, revokes, or otherwise can't be undone. */
+  /** Red: the choice that deletes, revokes, or otherwise can't be undone. */
   destructive?: boolean
   disabled?: boolean
 }
@@ -38,11 +40,16 @@ type Props = {
   busy?: boolean
 }
 
+function emphasis({ destructive }: ConfirmAction, primary: boolean) {
+  if (destructive) return primary ? "destructive" : "destructive-tonal"
+  return primary ? "default" : "secondary"
+}
+
 /**
- * A confirmation that fits the platform. On a phone it is a Material bottom
- * sheet: the question on top and the choices as full-width buttons at the
- * bottom edge, where the thumb already is, with "Cancelar" last. From `sm`
- * up it is the centered dialog with the same choices.
+ * A question before something that matters. To say yes or no, Material's basic
+ * dialog, with two text buttons. When there is more than one thing to choose,
+ * a bottom sheet on phones, with the choices as full-width buttons, and from
+ * `sm` up the dialog with its buttons one above the other.
  */
 export function ResponsiveConfirm({
   open,
@@ -54,29 +61,23 @@ export function ResponsiveConfirm({
   busy,
 }: Props) {
   const isMobile = useIsMobile()
+  const cancelRef = React.useRef<HTMLButtonElement>(null)
 
-  if (isMobile) {
+  if (isMobile && actions.length > 1) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          className="gap-5 px-6 pt-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
-        >
-          <div aria-hidden className="mx-auto mt-4 h-1 w-8 rounded-full bg-muted-foreground/40" />
-          <SheetHeader className="gap-2 p-0 text-left">
-            <SheetTitle className="text-[1.375rem] leading-7 font-normal">{title}</SheetTitle>
-            {description && (
-              <SheetDescription className="text-sm">{description}</SheetDescription>
-            )}
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>{title}</SheetTitle>
+            {description && <SheetDescription>{description}</SheetDescription>}
           </SheetHeader>
-          <div className="flex flex-col gap-2">
+          <SheetFooter>
             {actions.map((action, i) => (
               <Button
-                key={action.label}
-                variant={
-                  action.destructive ? "destructive" : i === 0 ? "default" : "secondary"
-                }
+                // Not by its label, which can change while it runs: it would
+                // be another button, without the focus.
+                key={i}
+                variant={emphasis(action, i === 0)}
                 className="w-full"
                 disabled={busy || action.disabled}
                 onClick={action.onSelect}
@@ -92,42 +93,58 @@ export function ResponsiveConfirm({
             >
               {cancelLabel}
             </Button>
-          </div>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
     )
   }
 
+  const cancel = (
+    <Button
+      ref={cancelRef}
+      variant="ghost"
+      className="text-primary"
+      disabled={busy}
+      onClick={() => onOpenChange(false)}
+    >
+      {cancelLabel}
+    </Button>
+  )
+  const several = actions.length > 1
+  const choices = actions.map((action, i) => (
+    <Button
+      key={i}
+      variant={several ? emphasis(action, i === 0) : "ghost"}
+      className={cn(!several && (action.destructive ? "text-destructive" : "text-primary"))}
+      disabled={busy || action.disabled}
+      onClick={action.onSelect}
+    >
+      {action.label}
+    </Button>
+  ))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* Enter, pressed once too often, must not delete anything. */}
+      <DialogContent
+        showCloseButton={false}
+        initialFocus={cancelRef}
+        className="max-w-[min(35rem,calc(100%-3rem))]"
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        {/* Plain `flex-col`: the footer's default `flex-col-reverse` would
-            flip the choices into the opposite of their reading order. */}
-        <DialogFooter className="flex-col sm:flex-col sm:items-stretch">
-          {actions.map((action, i) => (
-            <Button
-              key={action.label}
-              variant={
-                action.destructive ? "destructive" : i === 0 ? "default" : "outline"
-              }
-              disabled={busy || action.disabled}
-              onClick={action.onSelect}
-            >
-              {action.label}
-            </Button>
-          ))}
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => onOpenChange(false)}
-          >
-            {cancelLabel}
-          </Button>
-        </DialogFooter>
+        {several ? (
+          <DialogFooter className="flex-col items-end">
+            {choices}
+            {cancel}
+          </DialogFooter>
+        ) : (
+          <DialogFooter className="flex-wrap-reverse">
+            {cancel}
+            {choices}
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )

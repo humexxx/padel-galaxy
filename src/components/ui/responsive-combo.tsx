@@ -1,14 +1,9 @@
 import * as React from "react"
 
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   Sheet,
   SheetContent,
-  SheetGrabber,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -19,7 +14,7 @@ import { cn } from "@/lib/utils"
 type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Heading for the mobile bottom sheet (invisible on desktop). */
+  /** Heading for the bottom sheet (invisible on desktop). */
   title: string
   /**
    * Fully-formed trigger element (typically a `<button>` with its content).
@@ -35,11 +30,8 @@ type Props = {
 }
 
 /**
- * Combobox container that adapts to the viewport: an anchored popover on
- * desktop, a bottom sheet on phones. The sheet fixes the mobile pain points
- * of anchored popovers — cramped width, the soft keyboard covering the
- * list, and iOS auto-zoom (the search input is bumped to 16 px inside the
- * sheet via the data-slot selectors below).
+ * Container for a searchable list: an anchored popover from `sm` up, a tall
+ * bottom sheet on phones, with room for the list next to the keyboard.
  */
 export function ResponsiveCombo({
   open,
@@ -55,29 +47,12 @@ export function ResponsiveCombo({
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetTrigger render={trigger} />
-        <SheetContent
-          side="bottom"
-          // h-[85dvh]! beats the side=bottom h-auto default; a tall fixed
-          // height keeps the search input near the top of the screen so
-          // the soft keyboard never covers it.
-          className="h-[85dvh]! gap-0 rounded-t-3xl p-0 pb-[env(safe-area-inset-bottom)]"
-        >
-          <SheetGrabber />
-          <SheetHeader className="border-b px-4 pt-1 pb-3">
-            <SheetTitle className="text-sm">{title}</SheetTitle>
+        {/* Fixed height, so the list doesn't jump as the search narrows it. */}
+        <SheetContent showCloseButton className="h-[calc(100dvh-var(--keyboard,0px)-2.5rem)]">
+          <SheetHeader className="pr-14 pb-1">
+            <SheetTitle>{title}</SheetTitle>
           </SheetHeader>
-          <div
-            className={
-              "flex min-h-0 flex-1 flex-col " +
-              // 16 px input font stops iOS Safari from zooming the page on
-              // focus; the list drops its popover max-height and flexes to
-              // fill the sheet instead.
-              "[&_[data-slot=command-input-wrapper]]:p-2 " +
-              "[&_[data-slot=command-input]]:text-base! " +
-              "[&_[data-slot=command-list]]:max-h-none " +
-              "[&_[data-slot=command-list]]:flex-1"
-            }
-          >
+          <div className="flex min-h-0 flex-1 flex-col px-2 **:data-[slot=command-list]:max-h-none **:data-[slot=command-list]:flex-1 **:data-[slot=command]:bg-transparent">
             {children}
           </div>
         </SheetContent>
@@ -92,6 +67,8 @@ export function ResponsiveCombo({
         className={cn("w-(--anchor-width) p-0", popoverClassName)}
         align="start"
         sideOffset={4}
+        // On a phone on its side the keyboard leaves no room under the trigger.
+        collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }}
       >
         {children}
       </PopoverContent>

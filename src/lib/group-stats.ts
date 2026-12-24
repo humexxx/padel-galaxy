@@ -14,13 +14,6 @@ import type { PlayerStanding, Pozo } from "@/lib/pozo/types"
 
 export type CalendarPeriod = "month" | "quarter" | "semester" | "year"
 
-export const PERIOD_LABELS: Record<CalendarPeriod, string> = {
-  month: "Mes actual",
-  quarter: "Trimestre actual",
-  semester: "Semestre actual",
-  year: "Año actual",
-}
-
 /** Inclusive start, exclusive end. Both in millis since epoch. */
 export type DateRange = { start: number; end: number }
 

@@ -493,6 +493,16 @@ async function pendingWritesSettled(): Promise<boolean> {
 }
 
 /**
+ * Whether nothing typed on this phone lives only in its memory, so the page
+ * can be reloaded. False if that takes longer than `ms` to become true.
+ */
+export async function savedWithin(ms: number): Promise<boolean> {
+  const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), ms))
+  const sent = await Promise.race([waitForPendingWrites(db).then(() => true as const), timeout])
+  return sent && rescues.size === 0 && retrying.size === 0
+}
+
+/**
  * Moves the results typed into this pozo's refused rounds onto the stored
  * round (see rescueOrphanScores). Repeats while it keeps finding some,
  * because a result queued just behind a refused write can land after a

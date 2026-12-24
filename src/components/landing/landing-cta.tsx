@@ -1,42 +1,34 @@
 import { Link } from "react-router"
-import { ArrowRightIcon } from "lucide-react"
 
-import { Heading } from "@/components/ui/typography"
+import { SectionTitle } from "@/components/landing/section-title"
+import { BallPlanet } from "@/components/login/ball-planet"
+import { Button } from "@/components/ui/button"
 
-/**
- * Closing CTA. Mirrors the hero's spotlight treatment (radial gradient
- * tinted with the app's primary indigo, anchored at the bottom) so the
- * page opens and closes with the same visual rhyme.
- */
 export function LandingCta() {
   return (
-    <section className="relative overflow-hidden border-b border-zinc-200/80 bg-white">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(50% 60% at 50% 100%, oklch(0.55 0.10 265 / 0.12) 0%, rgba(255,255,255,0) 70%)",
-        }}
-      />
-      <div className="relative mx-auto max-w-3xl px-4 py-28 text-center sm:px-6">
-        <Heading level="h2" className="text-zinc-900">
-          Listo para armar el próximo pozo.
-        </Heading>
-        <p className="mt-4 text-zinc-500">
-          Probalo gratis. Tu primer pozo en menos de un minuto — y empezás a
-          construir el historial del grupo desde el día uno.
+    <section
+      data-reveal
+      className="grid grid-cols-1 items-center gap-8 rounded-[28px] bg-card p-6 [--surface:var(--card)] sm:p-12 lg:grid-cols-2 lg:p-16"
+    >
+      <div className="flex flex-col sm:items-start">
+        <SectionTitle>Nos vemos en la cancha</SectionTitle>
+        <p className="mt-4 max-w-md text-lg leading-7 text-pretty text-muted-foreground">
+          Con tu cuenta ves los pozos en los que jugás. Para organizar los tuyos, pedile acceso a
+          quien administra tu grupo.
         </p>
-        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Link
-            to="/login"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#0b57d0] px-6 text-[14px] font-medium text-white transition hover:bg-[#0a4fbd]"
-          >
-            Empezar ahora
-            <ArrowRightIcon className="size-4" />
-          </Link>
+        <div className="mt-8 flex flex-col gap-2 sm:flex-row">
+          <Button asChild size="lg">
+            <Link to="/login?mode=signup">Crear cuenta</Link>
+          </Button>
+          <Button asChild size="lg" variant="ghost" className="px-6 text-primary">
+            <Link to="/login">Ya tengo cuenta</Link>
+          </Button>
         </div>
       </div>
+      <BallPlanet
+        position={0.76}
+        className="mx-auto w-full max-w-64 max-lg:order-first lg:max-w-md"
+      />
     </section>
   )
 }

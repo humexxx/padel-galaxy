@@ -57,7 +57,7 @@ export const E2E_USERS: Record<SeededUser["key"], SeededUser> = {
     // `/pozos/nuevo` got gated on RequireAdmin, the organizer needs admin
     // role (not just player) to access the creation flow. Also stamps the
     // `admin` claim so isAdmin() returns true via the cheap token path —
-    // without it the first render would be missing the "Crear pozo" CTA
+    // without it the first render would be missing the "Nuevo pozo" CTA
     // until the /users doc subscription resolved.
     role: "admin",
     claims: { admin: true },

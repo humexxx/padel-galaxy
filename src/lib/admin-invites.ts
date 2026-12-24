@@ -70,9 +70,9 @@ export async function createInvite(args: {
   // sends; if it's misconfigured this throws but we don't unroll the
   // invite — the superadmin can re-invite later.
   const appUrl = args.appUrl ?? window.location.origin
-  // Deep-link straight to /login so the invitee doesn't bounce through the
-  // marketing landing first. Mirrors the player-invite email layout.
-  const loginUrl = `${appUrl}/login`
+  // Deep-link straight to the sign-up form so the invitee doesn't bounce
+  // through the marketing landing first. Mirrors the player-invite email.
+  const loginUrl = `${appUrl}/login?mode=signup`
   // Escape every user-controlled value before splicing into HTML — emailDisplay
   // is typed by a superadmin and could contain markup either accidentally
   // (e.g. an autocomplete fragment) or maliciously. `appUrl` is always

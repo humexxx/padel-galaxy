@@ -1,47 +1,87 @@
 import { Link } from "react-router"
-import { CalendarIcon, UsersIcon } from "lucide-react"
 
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { DeletePozoButton } from "@/components/pozo/delete-pozo-button"
-import { PozoStatusBadge } from "@/components/pozo/status-badge"
-import { pozoSizeLabel } from "@/lib/pozo/format"
-import { formatRelative } from "@/lib/time"
+import { CheckCircleIcon } from "@/components/icons"
+import { pozoClock, pozoPending } from "@/components/pozo/pozo-list-status"
+import { Progress } from "@/components/ui/progress"
+import { useNow } from "@/hooks/use-now"
 import type { Pozo } from "@/lib/pozo/types"
+import { formatDuration } from "@/lib/time"
+import { cn } from "@/lib/utils"
 
-export function PozoCard({ pozo }: { pozo: Pozo }) {
+type Props = {
+  pozo: Pozo
+  /** The viewer runs the pozo. Everyone else just follows it. */
+  canEdit: boolean
+}
+
+const HOUR = 3_600_000
+
+/**
+ * A pozo with its clock running, readable from the other side of the court.
+ * It ticks on its own, and wears the colours of the clock inside the pozo.
+ */
+export function PozoCard({ pozo, canEdit }: Props) {
+  const now = useNow(1000)
+  const clock = pozoClock(pozo)
+  const remaining = Math.max(0, clock.endsAt - now)
+  const timeUp = remaining === 0
+  const pending = pozoPending(pozo, canEdit, timeUp)
+  const { courts } = pozo.config
+
   return (
-    <Card className="group transition hover:border-primary/40 hover:shadow-md">
-      <CardHeader className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-lg leading-tight">{pozo.name}</CardTitle>
-          <PozoStatusBadge status={pozo.status} />
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <UsersIcon className="size-4" />
-          <span>
-            {pozoSizeLabel(pozo)} · {pozo.config.courts} canchas
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <CalendarIcon className="size-4" />
-          <span>{formatRelative(pozo.createdAt)}</span>
-        </div>
-      </CardContent>
-      <CardFooter className="justify-between gap-2">
-        <Button asChild size="sm" className="flex-1">
-          <Link to={`/pozos/${pozo.id}`}>
-            {pozo.status === "draft"
-              ? "Iniciar"
-              : pozo.status === "finished"
-                ? "Ver resultados"
-                : "Continuar"}
+    <article
+      className={cn(
+        "@container relative flex h-full flex-col rounded-[28px] p-5 transition-colors duration-500",
+        timeUp
+          ? "bg-destructive-container text-destructive-container-foreground"
+          : clock.warmup
+            ? "bg-warning-container text-warning-container-foreground"
+            : "bg-success-container text-success-container-foreground",
+      )}
+    >
+      <div className="flex-1">
+        <h3 className="line-clamp-2 text-[1.375rem] leading-7 wrap-break-word">
+          <Link
+            to={`/pozos/${pozo.id}`}
+            className="outline-none after:absolute after:inset-0 after:rounded-[28px] after:transition-colors hover:after:bg-current/6 focus-visible:after:ring-2 focus-visible:after:ring-ring active:after:bg-current/12"
+          >
+            {pozo.name}
           </Link>
-        </Button>
-        <DeletePozoButton pozo={pozo} />
-      </CardFooter>
-    </Card>
+        </h3>
+        <p aria-live="polite" className="mt-0.5 text-sm">
+          {clock.label} ·{" "}
+          {timeUp ? "Tiempo terminado" : `${courts} ${courts === 1 ? "cancha" : "canchas"}`}
+        </p>
+      </div>
+      <div className="mt-4 flex items-end justify-between gap-x-4 gap-y-1 @max-[19.5rem]:flex-col @max-[19.5rem]:items-stretch">
+        <p
+          role="timer"
+          aria-label="Tiempo restante"
+          className={cn(
+            "font-rounded font-medium tabular-nums",
+            // With hours the figures only fit a narrow card if they're smaller.
+            // The padding makes up for it, so the height is always the same.
+            remaining >= HOUR ? "pt-3 text-[2.75rem] @sm:pt-0 @sm:text-[3.5rem]" : "text-[3.5rem]",
+            "leading-none @xl:text-7xl",
+          )}
+        >
+          {formatDuration(remaining)}
+        </p>
+        <p className="relative mb-1 ml-auto text-right text-sm font-medium text-balance">
+          {/* Out of the flow, so that the card doesn't grow when a round fills up. */}
+          {pending.ready && (
+            <CheckCircleIcon filled className="absolute right-0 bottom-full mb-0.5" />
+          )}
+          {pending.label}
+        </p>
+      </div>
+      {clock.durationMs > 0 && (
+        <Progress
+          aria-hidden
+          value={Math.min(100, Math.max(0, 100 - (remaining / clock.durationMs) * 100))}
+          className="mt-4"
+        />
+      )}
+    </article>
   )
 }

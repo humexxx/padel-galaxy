@@ -1,66 +1,103 @@
-"use client"
-
+import * as React from "react"
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 
-import { cn } from "@/lib/utils"
+const HOVER_DELAY_MS = 500
 
-function TooltipProvider({
-  delay = 0,
-  ...props
-}: TooltipPrimitive.Provider.Props) {
+function tooltipText(el: Element): string {
+  return el.getAttribute("data-tooltip") || el.getAttribute("aria-label") || ""
+}
+
+function tooltipTarget(e: Event): Element | null {
+  const el = (e.target as Element | null)?.closest?.("[data-tooltip]") ?? null
+  // Once it has opened its menu, the menu speaks for it.
+  return el && tooltipText(el) && !el.matches("[aria-haspopup][aria-expanded=true]") ? el : null
+}
+
+/**
+ * The names of the buttons that are only an icon, for a mouse or the keyboard:
+ * whatever has `data-tooltip` shows it, or its `aria-label` when it's empty.
+ *
+ * One for the whole app, listening from the document: a long list has an icon
+ * button in every row, and each would need a tooltip of its own.
+ */
+export function TooltipLayer() {
+  const [anchor, setAnchor] = React.useState<Element | null>(null)
+  const [text, setText] = React.useState("")
+
+  React.useEffect(() => {
+    let timer: number | undefined
+    let hovered: Element | null = null
+
+    function show(el: Element) {
+      setAnchor(el)
+      setText(tooltipText(el))
+    }
+    function hide() {
+      window.clearTimeout(timer)
+      setAnchor(null)
+    }
+    function onPointerOver(e: PointerEvent) {
+      const el = e.pointerType === "mouse" ? tooltipTarget(e) : null
+      if (el === hovered) return
+      hovered = el
+      hide()
+      if (el) {
+        timer = window.setTimeout(() => {
+          if (el.isConnected) show(el)
+        }, HOVER_DELAY_MS)
+      }
+    }
+    function onPointerLeave() {
+      hovered = null
+      hide()
+    }
+    function onFocusIn(e: FocusEvent) {
+      const el = tooltipTarget(e)
+      if (el?.matches(":focus-visible") && window.matchMedia("(hover: hover)").matches) show(el)
+      else hide()
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Tab" && e.key !== "Shift") hide()
+    }
+
+    document.addEventListener("pointerover", onPointerOver)
+    document.documentElement.addEventListener("pointerleave", onPointerLeave)
+    document.addEventListener("pointerdown", hide, true)
+    document.addEventListener("wheel", hide, { capture: true, passive: true })
+    document.addEventListener("focusin", onFocusIn)
+    document.addEventListener("focusout", hide)
+    document.addEventListener("keydown", onKeyDown, true)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener("pointerover", onPointerOver)
+      document.documentElement.removeEventListener("pointerleave", onPointerLeave)
+      document.removeEventListener("pointerdown", hide, true)
+      document.removeEventListener("wheel", hide, true)
+      document.removeEventListener("focusin", onFocusIn)
+      document.removeEventListener("focusout", hide)
+      document.removeEventListener("keydown", onKeyDown, true)
+    }
+  }, [])
+
   return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delay={delay}
-      {...props}
-    />
-  )
-}
-
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
-}
-
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
-}
-
-function TooltipContent({
-  className,
-  side = "top",
-  sideOffset = 4,
-  align = "center",
-  alignOffset = 0,
-  children,
-  ...props
-}: TooltipPrimitive.Popup.Props &
-  Pick<
-    TooltipPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
-  >) {
-  return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Positioner
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
-        className="isolate z-50"
-      >
-        <TooltipPrimitive.Popup
-          data-slot="tooltip-content"
-          className={cn(
-            "z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-lg bg-foreground px-2.5 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-            className
-          )}
-          {...props}
+    <TooltipPrimitive.Root open={anchor !== null} onOpenChange={(open) => !open && setAnchor(null)}>
+      <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Positioner
+          anchor={anchor}
+          side={anchor?.closest("nav") ? "right" : "bottom"}
+          sideOffset={4}
+          collisionPadding={8}
+          className="pointer-events-none z-60 data-anchor-hidden:hidden"
         >
-          {children}
-          <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
-        </TooltipPrimitive.Popup>
-      </TooltipPrimitive.Positioner>
-    </TooltipPrimitive.Portal>
+          <TooltipPrimitive.Popup
+            aria-hidden
+            data-slot="tooltip"
+            className="flex min-h-6 max-w-60 items-center rounded-[4px] bg-inverse-surface px-2 py-1 text-xs leading-4 text-inverse-foreground transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
+          >
+            {text}
+          </TooltipPrimitive.Popup>
+        </TooltipPrimitive.Positioner>
+      </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
   )
 }
-
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }

@@ -1,194 +1,159 @@
 import * as React from "react"
-import { XIcon } from "lucide-react"
-import { doc, collection } from "firebase/firestore"
-import { es } from "react-day-picker/locale"
+import { collection, doc } from "firebase/firestore"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
+import { addToCalendar } from "@/components/class/class-actions"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { PlayerCombobox, type PlayerSelection } from "@/components/pozo/player-combobox"
+  draftOf,
+  draftProblems,
+  hasChanged,
+  newDraft,
+  withPackage,
+  withSelectedDates,
+  withStudentCount,
+  type ClassDraft,
+  type DraftProblem,
+} from "@/components/class/class-draft"
+import { SessionDays } from "@/components/class/session-days"
+import { ErrorIcon } from "@/components/icons"
+import { PlayerCombobox } from "@/components/pozo/player-combobox"
+import { Button } from "@/components/ui/button"
+import { ChoiceButtons } from "@/components/ui/choice-buttons"
+import { ResponsiveConfirm } from "@/components/ui/responsive-confirm"
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
+import { Spinner } from "@/components/ui/spinner"
+import { TextAreaField } from "@/components/ui/text-field"
 import { useAuth } from "@/contexts/auth-context"
 import { usePlayers } from "@/hooks/use-players"
 import {
-  CLASS_TIME_OPTIONS,
   MAX_STUDENTS,
   PACKAGE_OPTIONS,
   SESSIONS_BY_PACKAGE,
   createClassPackage,
-  dateFromInputValue,
-  dateInputValue,
-  defaultClassStart,
-  formatDayHeading,
-  mergeSessionDays,
+  sessionLabel,
   sessionStartsFromDays,
-  timeInputValue,
   updateClass,
-  type ClassPackageType,
   type ClassRecord,
   type ClassStudent,
-  type SessionDay,
 } from "@/lib/classes"
 import { db } from "@/lib/firebase"
-import { createPlayer, findPlayerByName, normalizeName } from "@/lib/players"
+import { scrollBehavior } from "@/lib/motion"
+import { createPlayer, findPlayerByName } from "@/lib/players"
 import { cn } from "@/lib/utils"
 
-const STUDENT_COUNTS = [1, 2, 3, 4] as const
+const STUDENT_COUNTS = Array.from({ length: MAX_STUDENTS }, (_, i) => ({
+  value: i + 1,
+  label: String(i + 1),
+}))
 
 type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Present = edit that single session. Absent = book a new package. */
   editing?: ClassRecord | null
+  /** Every class there is. They tell who the regulars are, and which hours
+   *  are taken. */
+  classes: ClassRecord[]
+  /** Called with the class that was changed, or the first of the new ones. */
+  onSaved?: (saved: ClassRecord) => void
 }
 
-function emptySlot(): PlayerSelection {
-  return { id: null, name: "" }
-}
-
-/** The next full hour, snapped to the pick-list; 18:00 when it isn't on it. */
-function suggestedTime(): string {
-  const t = timeInputValue(defaultClassStart())
-  return CLASS_TIME_OPTIONS.includes(t) ? t : "18:00"
-}
-
-function startOfToday(): Date {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d
-}
-
-export function ClassForm({ open, onOpenChange, editing }: Props) {
+export function ClassForm({ open, onOpenChange, editing, classes, onSaved }: Props) {
   const { user } = useAuth()
   const { players: roster } = usePlayers()
   const isEdit = Boolean(editing)
 
-  const [slots, setSlots] = React.useState<PlayerSelection[]>([emptySlot()])
-  const [packageType, setPackageType] =
-    React.useState<ClassPackageType>("individual")
-  const [days, setDays] = React.useState<SessionDay[]>([])
-  const [notes, setNotes] = React.useState("")
+  // A superadmin sees everybody's classes. Only their own keep them busy.
+  const agenda = React.useMemo(
+    () => classes.filter((c) => c.ownerId === (editing?.ownerId ?? user?.uid)),
+    [classes, editing, user],
+  )
+  const regularIds = React.useMemo(
+    () =>
+      new Set(
+        [...agenda]
+          .sort((a, b) => b.startsAt - a.startsAt)
+          .flatMap((c) => c.students.map((student) => student.id)),
+      ),
+    [agenda],
+  )
+
+  const [draft, setDraft] = React.useState<ClassDraft>(newDraft)
+  const [initial, setInitial] = React.useState(draft)
+  const [chosenTime, setChosenTime] = React.useState<string | null>(null)
+  const [showProblems, setShowProblems] = React.useState(false)
+  const [discarding, setDiscarding] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
+  const studentsRef = React.useRef<HTMLDivElement>(null)
+  const daysRef = React.useRef<HTMLElement>(null)
 
   // Reset to a clean slate (or to the edited class) every time the form is
   // opened, so a cancelled draft never leaks into the next booking.
   React.useEffect(() => {
     if (!open) return
-    setSlots(
-      editing
-        ? editing.students.map((s) => ({ id: s.id, name: s.name }))
-        : [emptySlot()],
-    )
-    setPackageType(editing?.packageType ?? "individual")
-    setDays(
-      editing
-        ? [
-            {
-              date: dateInputValue(editing.startsAt),
-              time: timeInputValue(editing.startsAt),
-            },
-          ]
-        : [],
-    )
-    setNotes(editing?.notes ?? "")
+    const fresh = editing ? draftOf(editing) : newDraft()
+    setDraft(fresh)
+    setInitial(fresh)
+    setChosenTime(editing ? fresh.days[0].time : null)
+    setShowProblems(false)
   }, [open, editing])
 
+  const { students, packageType, days, notes } = draft
   // Editing touches one session; a new booking needs one day per session.
   const sessionCount = isEdit ? 1 : SESSIONS_BY_PACKAGE[packageType]
-  const remaining = sessionCount - days.length
+  const problems = draftProblems(draft, sessionCount)
+  const problemAt = (field: DraftProblem["field"], index?: number) =>
+    showProblems ? problems.find((p) => p.field === field && p.index === index) : undefined
+  const pickedIds = React.useMemo(
+    () => new Set(students.flatMap((s) => s.id ?? [])),
+    [students],
+  )
 
-  const pickedIds = React.useMemo(() => {
-    const ids = new Set<string>()
-    for (const s of slots) if (s.id) ids.add(s.id)
-    return ids
-  }, [slots])
-
-  const errors = React.useMemo(() => {
-    const out: string[] = []
-    const named = slots.filter((s) => s.name.trim().length > 0)
-    if (named.length !== slots.length) out.push("Faltan alumnos por elegir.")
-    const keys = named.map((s) => normalizeName(s.name))
-    if (new Set(keys).size !== keys.length)
-      out.push("Hay un alumno repetido en la clase.")
-    if (days.length !== sessionCount)
-      out.push(
-        sessionCount === 1
-          ? "Marcá el día en el calendario."
-          : `Marcá ${sessionCount} días en el calendario.`,
-      )
-    return out
-  }, [slots, days.length, sessionCount])
-
-  function setStudentCount(count: number) {
-    setSlots((curr) => {
-      if (count === curr.length) return curr
-      if (count < curr.length) return curr.slice(0, count)
-      return [
-        ...curr,
-        ...Array.from({ length: count - curr.length }, emptySlot),
-      ]
-    })
+  function change(patch: Partial<ClassDraft>) {
+    setDraft((curr) => ({ ...curr, ...patch }))
   }
 
-  function updateSlot(index: number, next: PlayerSelection) {
-    setSlots((curr) => curr.map((s, i) => (i === index ? next : s)))
-  }
-
-  function choosePackage(next: ClassPackageType) {
-    setPackageType(next)
-    // A smaller pack keeps the earliest days already marked.
-    setDays((curr) => curr.slice(0, SESSIONS_BY_PACKAGE[next]))
-  }
-
-  function handleCalendarSelect(dates: Date[] | undefined) {
-    const selected = (dates ?? []).map((d) => dateInputValue(d.getTime()))
-    if (selected.length > sessionCount) {
-      // A single class (or an edit) just moves to the day that was tapped.
-      if (sessionCount === 1) {
-        setDays((curr) => {
-          const added = selected.find((d) => !curr.some((c) => c.date === d))
-          return added
-            ? [{ date: added, time: curr[0]?.time ?? suggestedTime() }]
-            : curr
-        })
-        return
-      }
-      // A full pack refuses the tap and says why — react-day-picker's own
-      // `max` would instead restart the selection from the extra day.
-      toast.info(
-        `Ya marcaste los ${sessionCount} días. Desmarcá uno para cambiarlo.`,
-      )
-      return
+  function handleSelectDates(dates: string[]) {
+    const next = withSelectedDates(days, dates, sessionCount, chosenTime)
+    if (next) {
+      change({ days: next })
+    } else {
+      toast.info(`Ya marcaste los ${sessionCount} días. Desmarcá uno para cambiarlo.`, {
+        id: "class-days-full",
+      })
     }
-    setDays((curr) => mergeSessionDays(curr, selected, suggestedTime()))
   }
 
-  function setDayTime(date: string, time: string) {
-    setDays((curr) => curr.map((d) => (d.date === date ? { ...d, time } : d)))
+  function handleTimeChange(date: string, time: string, everyDay: boolean) {
+    setChosenTime(time)
+    change({ days: days.map((d) => (everyDay || d.date === date ? { ...d, time } : d)) })
   }
 
-  function removeDay(date: string) {
-    setDays((curr) => curr.filter((d) => d.date !== date))
+  function requestClose() {
+    if (saving) return
+    if (hasChanged(draft, initial)) setDiscarding(true)
+    else onOpenChange(false)
   }
 
-  /** Turn each slot into a real /players record, creating the ones the
-   *  organizer typed fresh. Same resolution the pozo form does. */
+  function goToProblem({ field, index = 0 }: DraftProblem) {
+    const place =
+      field === "days" ? daysRef.current : (studentsRef.current?.children[index] as HTMLElement)
+    place?.scrollIntoView({ block: field === "days" ? "start" : "center", behavior: scrollBehavior() })
+    place
+      ?.querySelector<HTMLElement>(field === "days" ? "td button[tabindex='0']" : "button")
+      ?.focus({ preventScroll: true })
+  }
+
+  /** Turn each place into a real /players record, creating the ones typed
+   *  fresh. Same resolution the pozo form does. */
   async function resolveStudents(ownerId: string): Promise<ClassStudent[]> {
-    // Typed names reuse only your own players — see the pozo form.
+    // Typed names reuse only your own players: a namesake in another
+    // organizer's roster is someone else.
     const ownRoster = roster.filter((r) => r.ownerId === ownerId)
     return Promise.all(
-      slots.map(async (slot) => {
-        const name = slot.name.trim()
-        if (slot.id) return { id: slot.id, name }
+      students.map(async (student) => {
+        const name = student.name.trim()
+        if (student.id) return { id: student.id, name }
         const existing = findPlayerByName(ownRoster, name)
         if (existing) return { id: existing.id, name: existing.name }
         const id = doc(collection(db, "players")).id
@@ -198,10 +163,49 @@ export function ClassForm({ open, onOpenChange, editing }: Props) {
     )
   }
 
+  async function saveEdit(record: ClassRecord, ownerId: string) {
+    const [startsAt] = sessionStartsFromDays(days)
+    const resolved = await resolveStudents(ownerId)
+    await updateClass(record.id, { startsAt, students: resolved, notes: notes.trim() || null })
+    const before = {
+      startsAt: record.startsAt,
+      students: record.students,
+      notes: record.notes,
+    }
+    toast.success("Clase actualizada", {
+      action: {
+        label: "Deshacer",
+        onClick: () => {
+          updateClass(record.id, before).catch((err) => {
+            console.error("Error undoing class edit:", err)
+            toast.error("No se pudo guardar la clase")
+          })
+        },
+      },
+    })
+    return { ...record, startsAt, students: resolved }
+  }
+
+  async function book(ownerId: string) {
+    const records = await createClassPackage({
+      ownerId,
+      students: await resolveStudents(ownerId),
+      packageType,
+      startsAt: sessionStartsFromDays(days),
+      notes,
+    })
+    toast.success(sessionCount === 1 ? "Clase agendada" : `${sessionCount} clases agendadas`, {
+      action: { label: "Agregar al calendario", onClick: () => addToCalendar(records) },
+    })
+    return records[0]
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (errors.length > 0) {
-      toast.error(errors[0])
+    if (saving) return
+    if (problems.length > 0) {
+      setShowProblems(true)
+      goToProblem(problems[0])
       return
     }
     if (!user) {
@@ -210,72 +214,45 @@ export function ClassForm({ open, onOpenChange, editing }: Props) {
     }
     setSaving(true)
     try {
-      const students = await resolveStudents(user.uid)
-      const startsAt = sessionStartsFromDays(days)
-      if (editing) {
-        await updateClass(editing.id, {
-          startsAt: startsAt[0],
-          students,
-          notes: notes.trim() || null,
-        })
-        toast.success("Clase actualizada")
-      } else {
-        await createClassPackage({
-          ownerId: user.uid,
-          students,
-          packageType,
-          startsAt,
-          notes,
-        })
-        toast.success(
-          sessionCount === 1
-            ? "Clase agendada"
-            : `${sessionCount} clases agendadas`,
-        )
-      }
+      const saved = editing ? await saveEdit(editing, user.uid) : await book(user.uid)
       onOpenChange(false)
+      onSaved?.(saved)
     } catch (err) {
       console.error("Error saving class:", err)
-      toast.error(
-        editing ? "No se pudo guardar la clase" : "No se pudo agendar la clase",
-      )
+      toast.error(editing ? "No se pudo guardar la clase" : "No se pudo agendar la clase")
     } finally {
       setSaving(false)
     }
   }
 
-  const selectedDates = React.useMemo(
-    () => days.map((d) => dateFromInputValue(d.date)),
-    [days],
-  )
-
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={saving ? () => {} : onOpenChange}
+      onOpenChange={(next) => !next && requestClose()}
       title={isEdit ? "Editar clase" : "Agendar clase"}
       description={
-        isEdit
-          ? "Los cambios aplican solo a esta clase del paquete."
-          : "Elegí los alumnos, el paquete y marcá los días en el calendario."
+        editing && sessionLabel(editing)
+          ? `${sessionLabel(editing)}. Las otras no cambian.`
+          : undefined
       }
+      tall
+      fullScreen
+      // The rows of a new package come and go, and a dialog sized to them
+      // would move everything each time.
+      className={cn("md:max-w-3xl", !isEdit && "sm:h-[min(88dvh,48rem,100dvh-var(--keyboard,0px)-2rem)]")}
       footer={
         <>
           <Button
             type="button"
-            variant="outline"
-            className="h-11 sm:h-9"
-            onClick={() => onOpenChange(false)}
+            variant="ghost"
+            className="hidden text-primary sm:inline-flex"
+            onClick={requestClose}
             disabled={saving}
           >
             Cancelar
           </Button>
-          <Button
-            type="submit"
-            form="class-form"
-            className="h-11 sm:h-9"
-            disabled={saving || errors.length > 0}
-          >
+          <Button type="submit" form="class-form" disabled={saving}>
+            {saving && <Spinner />}
             {saving
               ? "Guardando…"
               : isEdit
@@ -287,259 +264,153 @@ export function ClassForm({ open, onOpenChange, editing }: Props) {
         </>
       }
     >
-      <form id="class-form" onSubmit={handleSubmit}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel>Cantidad de alumnos</FieldLabel>
-            <ChoiceRow
-              options={STUDENT_COUNTS.map((n) => ({
-                value: n,
-                label: String(n),
-              }))}
-              value={slots.length}
-              onChange={setStudentCount}
-              ariaLabel="Cantidad de alumnos"
+      <form
+        id="class-form"
+        noValidate
+        onSubmit={handleSubmit}
+        className="grid grid-cols-1 gap-6 pb-2 md:grid-cols-2 md:grid-rows-[auto_1fr] md:items-start"
+      >
+        <div className="space-y-6">
+          <Section title="Alumnos">
+            <ChoiceButtons
+              label="Cantidad de alumnos"
+              value={students.length}
+              options={STUDENT_COUNTS}
+              onChange={(count) => change({ students: withStudentCount(students, count) })}
               disabled={saving}
             />
-            <FieldDescription>
-              Hasta {MAX_STUDENTS} alumnos por clase.
-            </FieldDescription>
-          </Field>
-
-          <Field>
-            <FieldLabel>{slots.length > 1 ? "Alumnos" : "Alumno"}</FieldLabel>
-            <div className="space-y-2">
-              {slots.map((slot, i) => (
-                <PlayerCombobox
-                  ownerId={user?.uid}
-                  key={i}
-                  value={slot}
-                  onChange={(next) => updateSlot(i, next)}
-                  players={roster}
-                  excludeIds={pickedIds}
-                  label={
-                    slots.length > 1 ? `Alumno ${i + 1}` : "Alumno de la clase"
-                  }
-                  placeholder="Buscar o crear…"
-                  disabled={saving}
-                />
-              ))}
-            </div>
-          </Field>
-
-          {!isEdit && (
-            <Field>
-              <FieldLabel>Paquete</FieldLabel>
-              <ChoiceRow
-                options={PACKAGE_OPTIONS.map((o) => ({
-                  value: o.value,
-                  label: o.label,
-                  hint: o.description,
-                }))}
-                value={packageType}
-                onChange={choosePackage}
-                ariaLabel="Paquete de clases"
-                disabled={saving}
-                stacked
-              />
-            </Field>
-          )}
-
-          <Field>
-            <FieldLabel>
-              {isEdit
-                ? "Día"
-                : sessionCount === 1
-                  ? "Día de la clase"
-                  : `Días · ${days.length} de ${sessionCount}`}
-            </FieldLabel>
-            {/* Bigger cells on touch so a day is a 44 px target; the
-                desktop dialog goes back to the compact default. */}
-            <div className="flex justify-center rounded-lg border">
-              <Calendar
-                mode="multiple"
-                locale={es}
-                selected={selectedDates}
-                onSelect={handleCalendarSelect}
-                defaultMonth={selectedDates[0] ?? startOfToday()}
-                disabled={{ before: startOfToday() }}
-                className="[--cell-size:2.75rem] sm:[--cell-size:2.25rem]"
-              />
-            </div>
-            {isEdit && (
-              <FieldDescription>
-                Tocá otro día para mover la clase. La hora se ajusta abajo.
-              </FieldDescription>
-            )}
-            {!isEdit && (
-              <FieldDescription>
-                {remaining > 0
-                  ? remaining === sessionCount
-                    ? sessionCount === 1
-                      ? "Tocá el día de la clase."
-                      : `Tocá los ${sessionCount} días del paquete, uno por clase.`
-                    : `Falta${remaining > 1 ? "n" : ""} ${remaining} día${remaining > 1 ? "s" : ""} por marcar.`
-                  : "Listo. Ajustá la hora de cada clase si hace falta."}
-              </FieldDescription>
-            )}
-            {days.length > 0 && (
-              <div className="space-y-2">
-                {days.map((day) => (
-                  <SessionRow
-                    key={day.date}
-                    day={day}
-                    onTimeChange={(time) => setDayTime(day.date, time)}
-                    onRemove={isEdit ? undefined : () => removeDay(day.date)}
+            <div ref={studentsRef} className="space-y-4 pt-2">
+              {students.map((student, i) => (
+                <div key={i} className="scroll-my-4">
+                  <PlayerCombobox
+                    ownerId={user?.uid}
+                    value={student}
+                    onChange={(next) =>
+                      change({ students: students.map((s, j) => (j === i ? next : s)) })
+                    }
+                    players={roster}
+                    recentIds={regularIds}
+                    excludeIds={pickedIds}
+                    label={students.length > 1 ? `Alumno ${i + 1}` : "Alumno de la clase"}
+                    placeholder="Buscar o crear…"
+                    error={problemAt("students", i)?.message}
                     disabled={saving}
                   />
-                ))}
-              </div>
-            )}
-          </Field>
+                </div>
+              ))}
+            </div>
+          </Section>
 
-          <Field>
-            <FieldLabel htmlFor="class-notes">Notas (opcional)</FieldLabel>
-            <Textarea
-              id="class-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Trabajar volea y bandeja"
-              rows={2}
-              disabled={saving}
-            />
-          </Field>
-        </FieldGroup>
+          {!isEdit && (
+            <Section title="Paquete">
+              <ChoiceButtons
+                label="Paquete"
+                value={packageType}
+                options={PACKAGE_OPTIONS}
+                onChange={(next) => setDraft((curr) => withPackage(curr, next))}
+                disabled={saving}
+              />
+            </Section>
+          )}
+        </div>
+
+        <Section
+          ref={daysRef}
+          className="md:col-start-2 md:row-span-2 md:row-start-1"
+          title={sessionCount === 1 ? "Día y hora" : "Días y horas"}
+          trailing={
+            // In the heading's line, where coming and going moves nothing.
+            problemAt("days") ? (
+              <Problem problem={problemAt("days")} />
+            ) : (
+              sessionCount > 1 && (
+                <span aria-live="polite" className="tabular-nums">
+                  {days.length} de {sessionCount}
+                </span>
+              )
+            )
+          }
+        >
+          <SessionDays
+            days={days}
+            sessionCount={sessionCount}
+            editing={editing}
+            agenda={agenda}
+            onSelect={handleSelectDates}
+            onTimeChange={handleTimeChange}
+            onRemove={
+              isEdit
+                ? undefined
+                : (date) => change({ days: days.filter((d) => d.date !== date) })
+            }
+            suggestEveryDay={chosenTime === null}
+            disabled={saving}
+          />
+        </Section>
+
+        <TextAreaField
+          label="Notas (opcional)"
+          example="Trabajar volea y bandeja"
+          value={notes}
+          onChange={(e) => change({ notes: e.target.value })}
+          disabled={saving}
+          className="pt-1.5"
+        />
       </form>
+
+      <ResponsiveConfirm
+        open={discarding}
+        onOpenChange={setDiscarding}
+        title={isEdit ? "¿Descartar los cambios?" : "¿Descartar la clase?"}
+        cancelLabel="Seguir editando"
+        actions={[
+          {
+            label: "Descartar",
+            destructive: true,
+            onSelect: () => {
+              setDiscarding(false)
+              onOpenChange(false)
+            },
+          },
+        ]}
+      />
     </ResponsiveDialog>
   )
 }
 
-/** One picked day with its start time. */
-function SessionRow({
-  day,
-  onTimeChange,
-  onRemove,
-  disabled,
+function Section({
+  ref,
+  title,
+  trailing,
+  className,
+  children,
 }: {
-  day: SessionDay
-  onTimeChange: (time: string) => void
-  onRemove?: () => void
-  disabled?: boolean
+  ref?: React.Ref<HTMLElement>
+  title: string
+  trailing?: React.ReactNode
+  className?: string
+  children: React.ReactNode
 }) {
-  // A legacy record can carry a time that's off the half-hour grid; keep it
-  // selectable rather than showing an empty trigger.
-  const options = CLASS_TIME_OPTIONS.includes(day.time)
-    ? CLASS_TIME_OPTIONS
-    : [...CLASS_TIME_OPTIONS, day.time].sort()
-  const label = formatDayHeading(dateFromInputValue(day.date).getTime())
-
+  const id = React.useId()
   return (
-    <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5">
-      <span className="min-w-0 flex-1 truncate text-sm font-medium first-letter:uppercase">
-        {label}
-      </span>
-      <Select
-        value={day.time}
-        onValueChange={(v) => {
-          if (v) onTimeChange(v)
-        }}
-        disabled={disabled}
-      >
-        <SelectTrigger
-          aria-label={`Hora de la clase del ${label}`}
-          className="h-10 w-24 justify-between tabular-nums sm:h-8"
-        >
-          <SelectValue>{(value) => String(value)}</SelectValue>
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          {options.map((t) => (
-            <SelectItem key={t} value={t} className="tabular-nums">
-              {t}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {onRemove && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-10 sm:size-8"
-          aria-label={`Quitar ${label}`}
-          onClick={onRemove}
-          disabled={disabled}
-        >
-          <XIcon className="size-4" />
-        </Button>
-      )}
-    </div>
+    <section ref={ref} aria-labelledby={id} className={cn("space-y-2", className)}>
+      <div className="flex min-h-6 items-center justify-between px-4 text-sm text-muted-foreground">
+        <h3 id={id} className="font-medium">
+          {title}
+        </h3>
+        {trailing}
+      </div>
+      {children}
+    </section>
   )
 }
 
-type Choice<T> = { value: T; label: string; hint?: string }
-
-/**
- * Segmented control. Beats a `<select>` for short option sets on a phone:
- * every choice is visible and each target is a 44 px tap, so the organizer
- * can set up a class without a single dropdown round-trip.
- */
-function ChoiceRow<T extends string | number>({
-  options,
-  value,
-  onChange,
-  ariaLabel,
-  disabled,
-  stacked,
-}: {
-  options: Choice<T>[]
-  value: T
-  onChange: (next: T) => void
-  ariaLabel: string
-  disabled?: boolean
-  /** Two lines per option (label + hint) instead of a single row. */
-  stacked?: boolean
-}) {
+function Problem({ problem }: { problem?: DraftProblem }) {
+  if (!problem) return null
   return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className={cn(
-        "grid gap-2",
-        options.length === 2 && "grid-cols-2",
-        options.length === 3 && "grid-cols-3",
-        options.length === 4 && "grid-cols-4",
-      )}
-    >
-      {options.map((option) => {
-        const selected = option.value === value
-        return (
-          <button
-            key={String(option.value)}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            disabled={disabled}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "flex min-h-11 flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-sm font-medium transition-colors",
-              "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-              "disabled:pointer-events-none disabled:opacity-50",
-              selected
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-input text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <span className={cn(stacked ? "text-[13px] leading-tight" : "")}>
-              {option.label}
-            </span>
-            {option.hint && (
-              <span className="text-[11px] font-normal opacity-70">
-                {option.hint}
-              </span>
-            )}
-          </button>
-        )
-      })}
-    </div>
+    <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
+      <ErrorIcon className="size-4 shrink-0" />
+      {problem.message}
+    </p>
   )
 }

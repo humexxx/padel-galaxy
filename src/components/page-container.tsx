@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils"
  * Defaults:
  * - `max-w-5xl` — comfortable for tables, charts, and 2-col forms.
  * - `space-y-6` — standard vertical gap between cards/sections.
- * - Responsive `px`/`py` — tighter on mobile, roomier on desktop.
+ * - Responsive gutters. The room at the bottom belongs to the app shell,
+ *   which knows what bars are there.
  *
  * Override or extend via `className`; the merge happens through cn().
  */
@@ -21,7 +22,7 @@ export function PageContainer({
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-10",
+        "mx-auto w-full max-w-5xl space-y-6 px-4 pt-2 sm:px-6 sm:pt-4",
         className,
       )}
       {...props}

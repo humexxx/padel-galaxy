@@ -1,8 +1,14 @@
 import * as React from "react"
-import { motion } from "framer-motion"
-import { BellIcon, BellOffIcon, BellRingIcon } from "lucide-react"
+import { createPortal } from "react-dom"
 
+import {
+  NotificationsActiveIcon,
+  NotificationsIcon,
+  NotificationsOffIcon,
+} from "@/components/icons"
+import { useShell } from "@/components/shell/shell-context"
 import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
 import { useNow } from "@/hooks/use-now"
 import {
   isTimerAlarmRinging,
@@ -18,17 +24,16 @@ import { formatDuration } from "@/lib/time"
 type Props = {
   label: string
   endsAt: number
+  /** How long the countdown is in all, for the progress line. */
+  durationMs?: number
+  /** The warmup takes the whole screen; a match shares it with the scores. */
   variant?: "warmup" | "play"
-  /** "large" makes the timer visually dominant — used during warmup when
-   * there's nothing else on screen. "default" is the in-play compact size. */
-  size?: "default" | "large"
-  /** Secondary countdown pinned to the card's top-right corner — used for
-   * the whole-pozo clock while the main digits track the current match. */
+  /** A second countdown at the end of the line: the whole pozo's, while the
+   *  main digits follow the current match. */
   secondary?: { label: string; endsAt: number }
   /** Beep (+ vibrate) when the main countdown hits zero, and keep beeping
-   * until it's dealt with. Renders a bell toggle in the top-left corner so
-   * the feature can be muted from this screen; the preference persists
-   * per-device in localStorage. */
+   * until it's dealt with. Renders a bell toggle so the feature can be muted
+   * from this screen; the preference persists per-device in localStorage. */
   alarm?: boolean
 }
 
@@ -41,15 +46,15 @@ type Props = {
 export function PozoTimer({
   label,
   endsAt,
+  durationMs,
   variant = "play",
-  size = "default",
   secondary,
   alarm = false,
 }: Props) {
   const now = useNow(1000)
   const remaining = Math.max(0, endsAt - now)
   const ended = remaining === 0
-  const isLarge = size === "large"
+  const warmup = variant === "warmup"
 
   const alarmEnabled = useTimerAlarmEnabled()
   const ringing = React.useSyncExternalStore(
@@ -101,103 +106,123 @@ export function PozoTimer({
     }
   }, [alarm, alarmEnabled])
 
+  const status = ended ? "Tiempo terminado" : "Tiempo restante"
+
   return (
-    <motion.div
-      layout
-      // Anchor the layout scale to the centroid so the box shrinks
-      // symmetrically (top edge moves down AND bottom edge moves up) instead
-      // of pinning to the top edge of the parent stack.
-      style={{ transformOrigin: "50% 50%" }}
-      transition={{ duration: 0.28, ease: [0.22, 0.61, 0.36, 1] }}
+    <section
+      aria-label="Reloj"
       className={cn(
-        "relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-br text-center shadow-sm transition-colors duration-300",
-        // Symmetric padding (p-* applies to all four sides) — both top and
-        // bottom shrink in lockstep.
-        isLarge ? "p-8 sm:p-12" : "p-6",
-        variant === "warmup"
-          ? "from-amber-500/10 via-amber-500/5 to-transparent border-amber-500/30"
-          : "from-emerald-500/15 via-emerald-500/5 to-transparent border-emerald-500/40",
+        "relative rounded-[28px] transition-colors duration-500",
+        ended
+          ? "bg-destructive-container text-destructive-container-foreground"
+          : warmup
+            ? "bg-warning-container text-warning-container-foreground"
+            : "bg-success-container text-success-container-foreground",
+        warmup ? "flex flex-col items-center px-6 py-12 text-center" : "px-5 pt-2 pb-4 sm:pt-3",
       )}
     >
-      {alarm && (
-        <button
-          type="button"
-          onClick={() => {
-            // Turning the bell back on is itself a gesture — the best moment
-            // to unlock audio, and it doubles as a "did that work?" test.
-            if (!alarmEnabled) primeTimerAlarm()
-            setTimerAlarmEnabled(!alarmEnabled)
-          }}
-          aria-label={alarmEnabled ? "Silenciar alarma" : "Activar alarma"}
-          title={
-            alarmEnabled
-              ? "Suena una alarma cuando el tiempo llega a cero"
-              : "Alarma silenciada"
-          }
-          className="absolute top-2.5 left-2.5 rounded-full p-2 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
-        >
-          {alarmEnabled ? (
-            <BellIcon className="size-4" />
-          ) : (
-            <BellOffIcon className="size-4" />
+      {/* The clock of a match is one line from `sm` up: time, round, whole pozo, bell. */}
+      <div className={warmup ? "contents" : "sm:flex sm:items-center sm:gap-4"}>
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2",
+            !warmup && "min-h-10 sm:contents",
           )}
-        </button>
-      )}
-      {secondary && (
-        <div className="absolute top-2.5 right-2.5 rounded-lg bg-background/60 px-2.5 py-1.5 text-right backdrop-blur-sm">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {secondary.label}
-          </p>
-          <p className="font-mono text-sm font-semibold tabular-nums text-foreground/80">
-            {formatDuration(Math.max(0, secondary.endsAt - now))}
-          </p>
-        </div>
-      )}
-      <p
-        className={cn(
-          "text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground",
-          // On a phone the pozo clock in the corner would sit on top of a
-          // long "Partido · Ronda 10 de 12"; drop the label below it.
-          secondary && "mt-8 sm:mt-0",
-        )}
-      >
-        {label}
-      </p>
-      {/* The digits get their own layout animation so the size change scales
-          from their own centerline (transform-origin: 50% 50%) instead of
-          the inherited top-anchored text baseline. */}
-      <motion.p
-        layout
-        style={{ transformOrigin: "50% 50%" }}
-        transition={{ duration: 0.28, ease: [0.22, 0.61, 0.36, 1] }}
-        className={cn(
-          "mt-2 font-mono font-bold tabular-nums tracking-tight",
-          isLarge ? "text-7xl sm:text-9xl" : "text-5xl sm:text-7xl",
-          ended
-            ? "text-destructive"
-            : variant === "warmup"
-              ? "text-amber-600 dark:text-amber-400"
-              : "text-emerald-600 dark:text-emerald-400",
-        )}
-        role="timer"
-      >
-        {formatDuration(remaining)}
-      </motion.p>
-      <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
-        {ended ? "Tiempo terminado" : "Tiempo restante"}
-      </p>
-      {ringing && (
-        <Button
-          type="button"
-          variant="destructive"
-          onClick={stopTimerAlarm}
-          // Thumb-sized: this gets tapped in a hurry, on a phone, courtside.
-          className="mt-4 h-11 w-full gap-2 sm:w-auto sm:px-8"
         >
-          <BellRingIcon className="size-4 animate-pulse" />
-          Detener alarma
-        </Button>
+          <p
+            className={cn(
+              "font-medium",
+              warmup ? "text-lg" : "truncate text-sm sm:order-2 sm:flex-1 sm:text-base",
+            )}
+          >
+            {ended && !warmup ? `${label} · ${status}` : label}
+          </p>
+          {alarm && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => {
+                // Turning the bell back on is itself a gesture — the best moment
+                // to unlock audio, and it doubles as a "did that work?" test.
+                if (!alarmEnabled) primeTimerAlarm()
+                setTimerAlarmEnabled(!alarmEnabled)
+              }}
+              aria-label={alarmEnabled ? "Silenciar alarma" : "Activar alarma"}
+              className={warmup ? "absolute top-3 right-3" : "-mr-2 sm:order-4"}
+            >
+              {alarmEnabled ? <NotificationsIcon /> : <NotificationsOffIcon />}
+            </Button>
+          )}
+        </div>
+        <div
+          className={cn(
+            "flex flex-wrap items-end justify-between gap-x-4 gap-y-1",
+            !warmup && "sm:contents",
+          )}
+        >
+          <div className={cn(!warmup && "sm:order-1")}>
+            <p
+              role="timer"
+              className={cn(
+                "font-rounded leading-none font-medium tabular-nums",
+                warmup ? "my-3 text-[5.5rem] sm:text-9xl" : "text-[3.25rem]",
+              )}
+            >
+              {formatDuration(remaining)}
+            </p>
+            <p className={warmup ? "text-sm" : "sr-only"} aria-live="polite">
+              {status}
+            </p>
+          </div>
+          {secondary && (
+            <p className="ml-auto shrink-0 text-right text-xs sm:order-3">
+              <span className="block">{secondary.label}</span>
+              <span className="block text-base leading-5 font-medium tabular-nums">
+                {formatDuration(Math.max(0, secondary.endsAt - now))}
+              </span>
+            </p>
+          )}
+        </div>
+      </div>
+      {durationMs !== undefined && durationMs > 0 && (
+        <Progress
+          aria-label={label}
+          value={Math.min(100, Math.max(0, 100 - (remaining / durationMs) * 100))}
+          className={warmup ? "mt-8 max-w-64" : "mt-3"}
+        />
       )}
-    </motion.div>
+      {ringing && <AlarmBar />}
+    </section>
   )
+}
+
+/**
+ * Silences the alarm. On phones it goes to the bottom of the screen, above
+ * the page's own button: it gets tapped in a hurry, one-handed, and the
+ * clock itself may be scrolled out of view.
+ */
+function AlarmBar() {
+  const shell = useShell()
+  const bar = (
+    <div
+      className={cn(
+        "animate-in duration-200 fade-in-0 slide-in-from-bottom-4",
+        shell ? "order-first bg-surface-container px-4 pt-3 last:pb-[max(0.75rem,var(--safe-bottom))]" : "mt-4",
+      )}
+    >
+      <Button
+        type="button"
+        size="lg"
+        variant="destructive"
+        onClick={stopTimerAlarm}
+        className="mx-auto flex w-full max-w-md"
+      >
+        <NotificationsActiveIcon filled className="animate-pulse" />
+        Detener alarma
+      </Button>
+    </div>
+  )
+  if (!shell) return bar
+  return shell.actions && createPortal(bar, shell.actions)
 }

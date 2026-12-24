@@ -20,12 +20,6 @@ function byName(a: PlayerStanding, b: PlayerStanding): number {
 
 export type StandingsSort = "games" | "matchesWon" | "points"
 
-export const STANDINGS_SORT_LABELS: Record<StandingsSort, string> = {
-  games: "Por games ganados",
-  matchesWon: "Por partidos ganados",
-  points: "Por puntos",
-}
-
 export function computeStandings(players: Player[], matches: Match[]): PlayerStanding[] {
   const standings = new Map<string, PlayerStanding>()
   for (const p of players) {

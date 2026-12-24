@@ -1,0 +1,40 @@
+@media (prefers-reduced-motion: no-preference) {
+  :root:has([data-slot="landing"]) {
+    scroll-behavior: smooth;
+  }
+
+  [data-slot="phone"] {
+    animation: landing-rise 600ms cubic-bezier(0.05, 0.7, 0.1, 1);
+  }
+
+  /* Its delay comes from the element. */
+  [data-frame] {
+    animation: landing-appear 200ms backwards;
+  }
+
+  /* Driven by the scroll. Where that isn't supported, all is in place from
+   * the start. */
+  @supports (animation-timeline: view()) {
+    [data-reveal] {
+      animation: landing-rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+    [data-slot="landing"] [data-slot="ball-planet"] {
+      animation-timeline: view();
+      animation-range: entry 60% cover 60%;
+    }
+  }
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(2.5rem);
+  }
+}
+@keyframes landing-appear {
+  from {
+    opacity: 0;
+  }
+}

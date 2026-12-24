@@ -7,7 +7,7 @@ const PLAYER = E2E_USERS.player
 async function signInAs(page: Page, email: string, password: string) {
   await page.goto("/login")
   await page.getByLabel(/email/i).fill(email)
-  await page.getByLabel(/contraseña/i).fill(password)
+  await page.getByLabel("Contraseña", { exact: true }).fill(password)
   await page.getByRole("button", { name: /^Ingresar$/i }).click()
   await page.waitForURL("**/pozos")
 }
@@ -78,13 +78,9 @@ test.describe("Player (role=player) flow", () => {
     await signInAs(page, PLAYER.email, PLAYER.password)
     await page.goto("/settings")
 
-    // Preferencias tab → pick Revés (izquierda).
-    await page.getByRole("button", { name: /^Preferencias$/i }).click()
-    await page.getByText(/Revés \(izquierda\)/i).click()
-
-    const saveButton = page.getByRole("button", { name: /Guardar cambios/i })
-    await expect(saveButton).toBeEnabled()
-    await saveButton.click()
-    await expect(page.getByText(/Cambios guardados/i)).toBeVisible()
+    const backhand = page.getByRole("radio", { name: "Revés (izquierda)" })
+    await backhand.click()
+    await expect(backhand).toBeChecked()
+    await expect(page.getByText("Cambios guardados")).toBeVisible()
   })
 })

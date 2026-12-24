@@ -5,6 +5,13 @@ import userEvent from "@testing-library/user-event"
 
 const IOS_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
+/** iOS 26 and later keep saying 18 in the system's version. */
+const safariUA = (version: string) =>
+  `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`
+const IOS_CHROME_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1"
+const IN_APP_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/23B85 Instagram 400.0"
 const ANDROID_UA =
   "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Mobile Safari/537.36"
 
@@ -111,17 +118,37 @@ describe("InstallAppButton", () => {
     expect(screen.getByText(/Compartir en la barra de Safari/)).toBeInTheDocument()
   })
 
-  it("sends iOS Chrome to Safari instead of leaving a dead end", async () => {
-    // Chrome on iOS genuinely cannot add to the home screen, but going
-    // silent left users with no option and no explanation.
-    stubUserAgent(`${IOS_UA} CriOS/126.0`)
+  it.each([
+    ["26.1", ["Tocá Más", "Tocá Compartir", "Elegí Agregar a Inicio", "Tocá Agregar"]],
+    [
+      "27.0",
+      ["Abrí el menú de la página", "Tocá Compartir", "Elegí Agregar a Inicio", "Tocá Agregar"],
+    ],
+  ])("walks through the menu that hides Compartir in Safari %s", async (version, steps) => {
+    stubUserAgent(safariUA(version))
     const { InstallAppButton } = await setup()
     render(<InstallAppButton />)
 
     await userEvent.click(screen.getByRole("button", { name: "Instalar app" }))
-    expect(
-      await screen.findByText("Abrila en Safari para instalarla"),
-    ).toBeInTheDocument()
+    const items = await screen.findAllByRole("listitem")
+    expect(items).toHaveLength(steps.length)
+    steps.forEach((step, i) => expect(items[i]).toHaveTextContent(step))
+    expect(items[3]).toHaveTextContent("Abrir como app web")
+  })
+
+  it.each([
+    ["iOS Chrome", IOS_CHROME_UA],
+    ["the browser inside another app", IN_APP_UA],
+  ])("gives %s its own steps, and Safari as the way out of a dead end", async (_, ua) => {
+    stubUserAgent(ua)
+    const { InstallAppButton } = await setup()
+    render(<InstallAppButton />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Instalar app" }))
+    expect(await screen.findByText("Instalar en tu iPhone")).toBeInTheDocument()
+    expect(screen.queryByText(/barra de Safari/)).not.toBeInTheDocument()
+    expect(screen.getByText("Elegí Agregar a Inicio")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Abrir en Safari/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Copiar el link/ })).toBeInTheDocument()
   })
 

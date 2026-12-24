@@ -10,6 +10,7 @@ import { useShell } from "@/components/shell/shell-context"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { useNow } from "@/hooks/use-now"
+import { useWakeLock } from "@/hooks/use-wake-lock"
 import {
   isTimerAlarmRinging,
   primeTimerAlarm,
@@ -35,9 +36,14 @@ type Props = {
    * until it's dealt with. Renders a bell toggle so the feature can be muted
    * from this screen; the preference persists per-device in localStorage. */
   alarm?: boolean
+  /** Keep the screen on while the alarm is due: with it off, the phone stops
+   *  the page and the alarm would ring late. */
+  keepAwake?: boolean
 }
 
 const HOUR = 3_600_000
+/** How long past the end the screen stays on, for whoever is still playing. */
+const AWAKE_AFTER_MS = 5 * 60_000
 
 /**
  * Self-contained timer: owns its own `useNow` subscription so the 1 Hz tick
@@ -52,6 +58,7 @@ export function PozoTimer({
   variant = "play",
   secondary,
   alarm = false,
+  keepAwake = false,
 }: Props) {
   const now = useNow(1000)
   const remaining = Math.max(0, endsAt - now)
@@ -94,19 +101,22 @@ export function PozoTimer({
   React.useEffect(() => () => stopTimerAlarm(), [])
 
   // The beep is scheduled from a timer callback, which iOS won't accept as a
-  // reason to start audio. Piggyback on the first touch anywhere on the page
-  // to open the context while a gesture is still on the stack.
+  // reason to start audio. Piggyback on the touches anywhere on the page to
+  // open the context while a gesture is still on the stack. On all of them:
+  // a call or a lock stops it again. Not on `pointerdown`, which for a finger
+  // doesn't count as a gesture yet.
   React.useEffect(() => {
     if (!alarm || !alarmEnabled) return
     const unlock = () => primeTimerAlarm()
-    const opts = { once: true, passive: true } as const
-    window.addEventListener("pointerdown", unlock, opts)
-    window.addEventListener("keydown", unlock, opts)
+    window.addEventListener("pointerup", unlock)
+    window.addEventListener("keydown", unlock)
     return () => {
-      window.removeEventListener("pointerdown", unlock)
+      window.removeEventListener("pointerup", unlock)
       window.removeEventListener("keydown", unlock)
     }
   }, [alarm, alarmEnabled])
+
+  useWakeLock(keepAwake && alarm && alarmEnabled && now - endsAt < AWAKE_AFTER_MS)
 
   const status = ended ? "Tiempo terminado" : "Tiempo restante"
 

@@ -18,12 +18,20 @@ const SHELL_URL = "/index.html"
 const STATIC_FILE = /\.(?:svg|png|jpe?g|webp|ico|woff2?)$/
 // Hashed assets pile up with every deploy; keep the most recent ones.
 const MAX_ASSETS = 150
+const SHELL_WAIT_MS = 3000
 
 // Hosting rewrites any unknown path to index.html with a 200, so a chunk
 // from a previous deploy "succeeds" as HTML. Never store that as a script.
 function isRealAsset(response) {
   const type = response.headers.get("content-type") ?? ""
   return response.ok && !type.includes("text/html")
+}
+
+async function storeShell(response) {
+  if (!response.ok) return
+  const copy = response.clone()
+  const cache = await caches.open(SHELL_CACHE)
+  await cache.put(SHELL_URL, copy)
 }
 
 async function trimAssets(cache) {
@@ -66,20 +74,18 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return
 
   // Navigations: network first so a fresh deploy is picked up immediately,
-  // falling back to the cached shell only when the network is unreachable.
+  // falling back to the cached shell when the network is unreachable or, with
+  // one bar of signal, too slow to be worth a blank screen.
   if (request.mode === "navigate") {
+    const network = fetch(request)
+    // Also when the cached one was already shown: it's for the next start.
+    event.waitUntil(network.then(storeShell).catch(() => {}))
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone()
-          caches.open(SHELL_CACHE).then((cache) => cache.put(SHELL_URL, copy))
-          return response
-        })
-        .catch(() =>
-          caches
-            .match(SHELL_URL)
-            .then((cached) => cached ?? Response.error()),
-        ),
+      caches.match(SHELL_URL).then((cached) => {
+        if (!cached) return network
+        const late = new Promise((resolve) => setTimeout(() => resolve(cached), SHELL_WAIT_MS))
+        return Promise.race([network.catch(() => cached), late])
+      }),
     )
     return
   }

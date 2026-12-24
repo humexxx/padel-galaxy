@@ -110,14 +110,14 @@ export function useGroups() {
   // Empty, but not because there are none: they couldn't be read.
   const unavailable = Boolean(user) && hydrated && !known && groups.length === 0
 
-  return { groups, hydrated, unavailable }
+  return { groups, hydrated, known, unavailable }
 }
 
 export function useGroup(id: string) {
-  const { groups, hydrated } = useGroups()
+  const { groups, hydrated, known } = useGroups()
   const group = React.useMemo(
     () => groups.find((g) => g.id === id) ?? null,
     [groups, id],
   )
-  return { group, hydrated }
+  return { group, hydrated, unavailable: hydrated && !known && !group }
 }

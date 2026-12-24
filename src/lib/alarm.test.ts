@@ -11,7 +11,7 @@ function installAudioStub() {
     state = "running"
     currentTime = 0
     sampleRate = 44100
-    resume = vi.fn()
+    resume = vi.fn(() => Promise.resolve())
     destination = {}
     createGain() {
       return {

@@ -76,6 +76,8 @@ npm run set-admin -- persona@ejemplo.com
 node scripts/set-superadmin.mjs persona@ejemplo.com
 ```
 
+El permiso queda en el perfil de la persona (`users/{uid}.role`), el mismo que se ve y se quita desde `/admin`. A quien se hizo admin con una versión anterior del script hay que pasárselo una vez más: hasta entonces, “Quitar como admin” no le saca el acceso.
+
 Los demás admins se pueden invitar desde `/admin`. Los emails de invitación los envía la extensión de Firebase "Trigger Email from Firestore", que lee la colección `mail`.
 
 ## Estructura

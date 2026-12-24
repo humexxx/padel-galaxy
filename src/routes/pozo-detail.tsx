@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router"
 
 import { TrophyIcon } from "@/components/icons"
+import { LoadProblem } from "@/components/load-problem"
 import { PageContainer } from "@/components/page-container"
 import { PozoView } from "@/components/pozo/pozo-view"
 import { usePozoSearch } from "@/components/pozo/use-pozo-search"
@@ -14,10 +15,10 @@ import { usePozo } from "@/hooks/use-pozos"
 export function PozoDetailPage() {
   const params = useParams<{ id: string }>()
   const id = params.id
-  const { pozo, hydrated, update } = usePozo(id)
+  const { pozo, hydrated, unavailable, update } = usePozo(id)
 
   if (!hydrated) return <LoadingPozo />
-  if (!pozo) return <MissingPozo />
+  if (!pozo) return <MissingPozo unavailable={unavailable} />
   return <PozoView pozo={pozo} onUpdate={update} />
 }
 
@@ -50,22 +51,26 @@ function LoadingPozo() {
   )
 }
 
-function MissingPozo() {
+function MissingPozo({ unavailable }: { unavailable: boolean }) {
   const search = usePozoSearch()
   return (
     <PageContainer>
       <PageHeader title="Pozo" back="/pozos" search={search} />
-      <EmptyState
-        icon={TrophyIcon}
-        title="No encontramos este pozo"
-        action={
-          <Button asChild>
-            <Link to="/pozos">Ir a Pozos</Link>
-          </Button>
-        }
-      >
-        Puede que lo hayan eliminado o que no tengas acceso.
-      </EmptyState>
+      {unavailable ? (
+        <LoadProblem title="No pudimos cargar el pozo" />
+      ) : (
+        <EmptyState
+          icon={TrophyIcon}
+          title="No encontramos este pozo"
+          action={
+            <Button asChild>
+              <Link to="/pozos">Ir a Pozos</Link>
+            </Button>
+          }
+        >
+          Puede que lo hayan eliminado o que no tengas acceso.
+        </EmptyState>
+      )}
     </PageContainer>
   )
 }

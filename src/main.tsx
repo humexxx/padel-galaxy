@@ -6,7 +6,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { AuthProvider } from "@/contexts/auth-context"
 import { Toaster } from "@/components/ui/sonner"
 import { initPwa } from "@/lib/pwa"
-import { reloadOnceForStaleChunk } from "@/lib/reload-once"
+import { isLoadingEarly, reloadOnceForStaleChunk } from "@/lib/reload-once"
 import { exposeBuildStamp } from "@/lib/version"
 import { router } from "@/router"
 import { stylesReady } from "@/styles-ready"
@@ -21,6 +21,7 @@ exposeBuildStamp()
 // surfacing an error. The route error screen covers the non-preload path.
 // Without signal it fails the same way, and reloading would only lose the app.
 window.addEventListener("vite:preloadError", (event) => {
+  if (isLoadingEarly()) return
   if (navigator.onLine && reloadOnceForStaleChunk()) event.preventDefault()
 })
 

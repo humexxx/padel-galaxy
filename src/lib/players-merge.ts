@@ -1,4 +1,4 @@
-import { collection, deleteField, doc, getDocs, writeBatch } from "firebase/firestore"
+import { collection, deleteField, doc, getDocsFromServer, writeBatch } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
 import type { PlayerRecord } from "@/lib/players"
@@ -84,7 +84,9 @@ export async function mergePlayers(
     throw new Error("Los dos jugadores tienen cuentas distintas, no se pueden fusionar")
   }
 
-  const snap = await getDocs(collection(db, "pozos"))
+  // Offline `getDocs` answers with the pozos in memory, and the ones missing
+  // would be left pointing at a player that no longer exists.
+  const snap = await getDocsFromServer(collection(db, "pozos"))
   const affected: { before: Pozo; after: Pozo }[] = []
   snap.forEach((d) => {
     const before = decodePozo(d.data() as StoredPozo)

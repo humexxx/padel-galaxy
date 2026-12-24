@@ -21,6 +21,22 @@ export function reloadOnceForStaleChunk(): boolean {
   return true
 }
 
+let early = 0
+
+/** Loads the code of a page before knowing whether it is the one to show. */
+export function loadEarly(load: () => Promise<unknown>): void {
+  early++
+  load()
+    .catch(() => {})
+    .finally(() => early--)
+}
+
+/** A failure now may be of a page nobody is looking at, and reloading would
+ *  lose what is on screen. If it is this one, its error screen reloads. */
+export function isLoadingEarly(): boolean {
+  return early > 0
+}
+
 /** The browser's wording for "a dynamic import could not be fetched". */
 export function isStaleChunkError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error ?? "")

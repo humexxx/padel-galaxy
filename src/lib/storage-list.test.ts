@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { onSnapshot } = vi.hoisted(() => ({ onSnapshot: vi.fn() }))
 vi.mock("firebase/firestore", () => ({ onSnapshot }))
@@ -18,7 +18,8 @@ function report(list: string[], { fromCache = false, changes = list.length } = {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  onSnapshot.mockReset().mockReturnValue(() => {})
+  onData.mockReset()
   subscribeList({} as never, (d) => d as unknown as string, onData)
 })
 
@@ -52,5 +53,30 @@ describe("subscribeList", () => {
     report(["b"], { fromCache: true, changes: 0 })
     report(["b"], { changes: 0 })
     expect(onData).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("a complete list", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    subscribeList({} as never, (d) => d as unknown as string, onData, undefined, { complete: true })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("waits for the server when there is only a part at hand", () => {
+    report(["a"], { fromCache: true })
+    vi.advanceTimersByTime(5_000)
+    expect(onData).not.toHaveBeenCalled()
+    report(["a", "b"], { changes: 1 })
+    vi.advanceTimersByTime(20_000)
+    expect(onData.mock.calls).toEqual([[["a", "b"], true]])
+  })
+
+  it("settles for that part if nobody answers", () => {
+    report(["a"], { fromCache: true })
+    vi.advanceTimersByTime(10_000)
+    expect(onData.mock.calls).toEqual([[["a"], false]])
   })
 })

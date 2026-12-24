@@ -79,9 +79,10 @@ export function subscribeParticipantPozos(
 export function subscribeAllPozos(
   onData: OnList<Pozo>,
   onError?: (err: Error) => void,
+  options?: { complete?: boolean },
 ): Unsubscribe {
   const q = query(collection(db, COLLECTION), orderBy("createdAt", "desc"))
-  return subscribeList(q, readPozo, onData, onError)
+  return subscribeList(q, readPozo, onData, onError, options)
 }
 
 /**
@@ -91,12 +92,13 @@ export function subscribeAllPozos(
 export function subscribeActivePozos(
   onData: OnList<Pozo>,
   onError?: (err: Error) => void,
+  options?: { complete?: boolean },
 ): Unsubscribe {
   const q = query(
     collection(db, COLLECTION),
     where("status", "in", ["draft", "warmup", "playing"]),
   )
-  return subscribeList(q, readPozo, onData, onError)
+  return subscribeList(q, readPozo, onData, onError, options)
 }
 
 /**
@@ -115,13 +117,16 @@ function withPending(pozo: Pozo): Pozo {
   return next
 }
 
+/** `known` is false when there is no pozo only because nobody answered. */
+type OnPozo = (pozo: Pozo | null, known?: boolean) => void
+
 // Who is showing each pozo, so a refused write can push the stored version
 // to the screen right away (see refreshPozo).
-const viewers = new Map<string, Set<(pozo: Pozo | null) => void>>()
+const viewers = new Map<string, Set<OnPozo>>()
 
 export function subscribePozo(
   id: string,
-  onData: (pozo: Pozo | null) => void,
+  onData: OnPozo,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const set = viewers.get(id) ?? new Set()
@@ -131,7 +136,7 @@ export function subscribePozo(
     pozoDoc(id),
     (snap) => {
       snapshotSeq.set(id, (snapshotSeq.get(id) ?? 0) + 1)
-      onData(snap.exists() ? withPending(decodePozo(snap.data() as StoredPozo)) : null)
+      onData(snap.exists() ? withPending(decodePozo(snap.data() as StoredPozo)) : null, !snap.metadata.fromCache)
     },
     onError,
   )

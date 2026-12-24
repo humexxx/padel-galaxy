@@ -1,8 +1,8 @@
 import {
   collection,
-  onSnapshot,
   query,
   where,
+  type QueryDocumentSnapshot,
   type Unsubscribe,
 } from "firebase/firestore"
 
@@ -15,6 +15,7 @@ import {
 } from "@/lib/pozo/standings"
 import { decodePozo, type StoredPozo } from "@/lib/pozo/codec"
 import type { PlayerStanding, Pozo } from "@/lib/pozo/types"
+import { subscribeList, type OnList } from "@/lib/storage-list"
 
 /** A single data point in a player's history — one finished pozo. */
 export type PlayerPozoStat = {
@@ -63,7 +64,7 @@ export type HistoryViewer = { uid: string; isAdmin: boolean }
 export function subscribePlayerPozos(
   viewer: HistoryViewer,
   playerId: string,
-  onData: (pozos: Pozo[]) => void,
+  onData: OnList<Pozo>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const keep = (pozos: Iterable<Pozo>) =>
@@ -71,35 +72,40 @@ export function subscribePlayerPozos(
       (p) => p.status === "finished" && p.players.some((x) => x.id === playerId),
     )
 
+  const read = (d: QueryDocumentSnapshot) => decodePozo(d.data() as StoredPozo)
+
   if (viewer.isAdmin) {
     // Single-field equality: served by the automatic index.
     const q = query(collection(db, COLLECTION), where("status", "==", "finished"))
-    return onSnapshot(
-      q,
-      (snap) => onData(keep(snap.docs.map((d) => decodePozo(d.data() as StoredPozo)))),
-      onError,
-    )
+    return subscribeList(q, read, (list, known) => onData(keep(list), known), onError, {
+      complete: true,
+    })
   }
 
   let owned: Pozo[] = []
   let participant: Pozo[] = []
   let ownedReady = false
   let participantReady = false
+  // What is in memory is all of them: the navigation keeps the same two lists.
+  let ownedKnown = false
+  let participantKnown = false
 
   function flush() {
     if (!ownedReady || !participantReady) return
     const byId = new Map<string, Pozo>()
     for (const p of owned) byId.set(p.id, p)
     for (const p of participant) byId.set(p.id, p)
-    onData(keep(byId.values()))
+    onData(keep(byId.values()), ownedKnown && participantKnown)
   }
 
   // Either branch failing (a denied read, an index still building) must
   // not blank the other, so each marks itself ready and flushes.
-  const unsubOwned = onSnapshot(
+  const unsubOwned = subscribeList(
     query(collection(db, COLLECTION), where("ownerId", "==", viewer.uid)),
-    (snap) => {
-      owned = snap.docs.map((d) => decodePozo(d.data() as StoredPozo))
+    read,
+    (list, known = true) => {
+      owned = list
+      ownedKnown = known || list.length > 0
       ownedReady = true
       flush()
     },
@@ -109,13 +115,15 @@ export function subscribePlayerPozos(
       flush()
     },
   )
-  const unsubParticipant = onSnapshot(
+  const unsubParticipant = subscribeList(
     query(
       collection(db, COLLECTION),
       where("linkedUids", "array-contains", viewer.uid),
     ),
-    (snap) => {
-      participant = snap.docs.map((d) => decodePozo(d.data() as StoredPozo))
+    read,
+    (list, known = true) => {
+      participant = list
+      participantKnown = known || list.length > 0
       participantReady = true
       flush()
     },

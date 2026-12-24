@@ -90,7 +90,11 @@ export function subscribeUserProfile(
 ): Unsubscribe {
   return onSnapshot(
     userDoc(uid),
+    // Without it, the server confirming that there is none says nothing.
+    { includeMetadataChanges: true },
     (snap) => {
+      // Offline it isn't that there is no profile, only that nobody answered.
+      if (!snap.exists() && snap.metadata.fromCache) return
       onData(snap.exists() ? (snap.data() as UserProfile) : null)
     },
     onError,

@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router"
 
 import { MergeIcon, MoreVertIcon, PersonIcon } from "@/components/icons"
 import { useListSearch } from "@/components/history/use-list-search"
+import { IncompleteNote, LoadProblem } from "@/components/load-problem"
 import { PageContainer } from "@/components/page-container"
 import type { Metric } from "@/components/player/history"
 import { InviteDialog } from "@/components/player/invite-dialog"
@@ -36,13 +37,13 @@ export function JugadorDetallePage() {
   const { id = "" } = useParams<{ id: string }>()
   const location = useLocation()
   const { isAdmin, user } = useAuth()
-  const { player, hydrated } = usePlayer(id)
+  const { player, hydrated, unavailable } = usePlayer(id)
   const { groups } = useGroups()
   const [metric, setMetric] = useRememberedState<Metric>("player-metric", "games")
   // Positions always come from one of the rankings. Looking at them keeps
   // the one that was on screen.
   const [ranking, setRanking] = useRememberedState<StandingsSort>("player-ranking", "games")
-  const { history, hydrated: historyHydrated } = usePlayerHistory(id, ranking)
+  const { history, hydrated: historyHydrated, incomplete } = usePlayerHistory(id, ranking)
   const [nameVisible, setNameVisible] = React.useState(true)
   const isMobile = useIsMobile()
   // The roster is only for organizers.
@@ -81,6 +82,15 @@ export function JugadorDetallePage() {
           <PlayerHeroSkeleton afterArrow={hasArrow} />
         </div>
         <PlayerHistorySkeleton />
+      </PageContainer>
+    )
+  }
+
+  if (!player && unavailable) {
+    return (
+      <PageContainer>
+        <PageHeader title="Jugador" back={back} search={search} />
+        <LoadProblem title="No pudimos cargar a este jugador" />
       </PageContainer>
     )
   }
@@ -144,7 +154,10 @@ export function JugadorDetallePage() {
         />
       </div>
 
-      {historyHydrated ? (
+      {incomplete && history.length > 0 && <IncompleteNote />}
+      {incomplete && history.length === 0 ? (
+        <LoadProblem title="No pudimos cargar los pozos" />
+      ) : historyHydrated ? (
         <PlayerHistory
           relation={isSelf ? "self" : isAdmin ? "organizer" : "rival"}
           history={history}

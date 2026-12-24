@@ -22,15 +22,17 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/contexts/auth-context"
 import { useGroups } from "@/hooks/use-groups"
 import { useMyPlayer } from "@/hooks/use-players"
+import { useNow } from "@/hooks/use-now"
 import { usePozos } from "@/hooks/use-pozos"
 
 export function HistorialPage() {
   const { isAdmin } = useAuth()
-  const { pozos, hydrated, known } = usePozos()
+  const { pozos, hydrated, known } = usePozos({ complete: true })
   const groupList = useGroups()
   const groups = groupList.hydrated ? groupList.groups : null
   const { player: me } = useMyPlayer()
-  const [now] = React.useState(() => Date.now())
+  // By day, so that the list isn't drawn again every minute.
+  const now = new Date(useNow(60_000)).setHours(0, 0, 0, 0)
   // Another page's search box can send them here with something to look for.
   const [search, setSearch] = useAddressSearch("search")
   const [filters, setFilters] = useRememberedState("filters", NO_FILTERS)

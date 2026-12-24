@@ -13,6 +13,7 @@ import { Splash } from "@/components/splash"
 // The app shell is the frame of every signed-in page. It stays out of the
 // lazy ones: its bars paint at once, while the page's own code is in flight.
 import { AppLayout } from "@/routes/app-layout"
+import { loadEarly } from "@/lib/reload-once"
 
 const loaders = new Map<React.ReactNode, () => Promise<unknown>>()
 
@@ -146,5 +147,6 @@ export const router = createBrowserRouter([
 // to the server, and the code can travel meanwhile. If it fails, the page
 // itself asks again and shows the error.
 for (const { route } of router.state.matches) {
-  void loaders.get(route.element)?.().catch(() => {})
+  const load = loaders.get(route.element)
+  if (load) loadEarly(load)
 }

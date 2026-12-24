@@ -35,8 +35,8 @@ describe("on an iPhone", () => {
     const warm = warmUpGoogle(auth)
     await vi.advanceTimersByTimeAsync(100)
     expect(googleScripts()).toBe(1)
-    await vi.advanceTimersByTimeAsync(5_000)
-    await expect(warm).resolves.toBeUndefined()
+    await vi.advanceTimersByTimeAsync(60_000)
+    await expect(warm).resolves.toBe(false)
   })
 })
 

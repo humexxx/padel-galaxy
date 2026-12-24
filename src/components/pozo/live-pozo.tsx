@@ -285,6 +285,7 @@ export function LivePozo({ pozo, canEdit, onUpdate, onChangeGroup, onFinish }: P
           endsAt={pozo.warmupEndsAt!}
           durationMs={pozo.config.warmupMin * 60_000}
           alarm
+          keepAwake={editable}
         />
       ) : (
         <PozoTimer
@@ -304,6 +305,7 @@ export function LivePozo({ pozo, canEdit, onUpdate, onChangeGroup, onFinish }: P
           }
           secondary={roundEndsAt === null ? undefined : { label: "Todo el pozo", endsAt }}
           alarm
+          keepAwake={editable}
         />
       )}
 

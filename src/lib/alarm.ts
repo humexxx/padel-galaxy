@@ -81,13 +81,19 @@ function vibrate(pattern: number | number[]): void {
   navigator.vibrate?.(pattern)
 }
 
+/** After a call or a lock, iPhones leave it "interrupted", not "suspended". */
+function wake(audio: AudioContext): void {
+  if (audio.state === "running" || audio.state === "closed") return
+  audio.resume().catch(() => {})
+}
+
 function playBurst(): void {
   const audio = getContext()
   if (!audio) return
   // resume() is async but we don't need to await: scheduled nodes fire as
   // soon as the context unblocks. If it never does (no prior gesture),
   // nothing plays and nothing throws.
-  if (audio.state === "suspended") void audio.resume()
+  wake(audio)
   const t = audio.currentTime
   beep(t, 0.18, 880)
   beep(t + 0.25, 0.18, 880)
@@ -106,8 +112,8 @@ function playBurst(): void {
  */
 export function primeTimerAlarm(): void {
   const audio = getContext()
-  if (!audio) return
-  if (audio.state === "suspended") void audio.resume()
+  if (!audio || audio.state === "running") return
+  wake(audio)
   try {
     // iOS wants a node to have actually run inside the gesture before it
     // treats the context as unlocked. One silent sample is enough.

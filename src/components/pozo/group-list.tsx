@@ -10,6 +10,7 @@ import { SearchField } from "@/components/ui/search-field"
 import { useAuth } from "@/contexts/auth-context"
 import { useGroups } from "@/hooks/use-groups"
 import { useIsMobile } from "@/hooks/use-media-query"
+import { useNow } from "@/hooks/use-now"
 import type { GroupRecord } from "@/lib/groups"
 import { normalizeName } from "@/lib/players"
 import type { Pozo } from "@/lib/pozo/types"
@@ -75,7 +76,7 @@ function Groups({
     const q = normalizeName(search)
     return q ? groups.filter((g) => g.nameLower.includes(q)) : groups
   }, [groups, search])
-  const [now] = React.useState(() => Date.now())
+  const now = useNow(60_000)
   const summaries = React.useMemo(() => summarizeGroups(pozos, now), [pozos, now])
 
   const results = filtered.length === 1 ? "1 grupo" : `${filtered.length} grupos`

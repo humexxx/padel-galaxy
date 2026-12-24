@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router"
 
 import { CalendarMonthIcon, FolderIcon, LeaderboardIcon } from "@/components/icons"
 import { useListSearch } from "@/components/history/use-list-search"
+import { IncompleteNote, LoadProblem } from "@/components/load-problem"
 import { PageContainer } from "@/components/page-container"
 import { GroupChart } from "@/components/pozo/group-chart"
 import { chartStops } from "@/components/pozo/group-chart-data"
@@ -39,8 +40,8 @@ function groupSubtitle(pozos: Pozo[]): string {
 
 export function GrupoDetallePage() {
   const { id = "" } = useParams<{ id: string }>()
-  const { group, hydrated: groupHydrated } = useGroup(id)
-  const { pozos, hydrated: pozosHydrated } = useGroupPozos(id)
+  const { group, hydrated: groupHydrated, unavailable } = useGroup(id)
+  const { pozos, hydrated: pozosHydrated, incomplete } = useGroupPozos(id)
   const search = useListSearch("/historial", "Buscar por pozo, grupo o jugador")
 
   if (!groupHydrated || (group && !pozosHydrated)) {
@@ -48,6 +49,15 @@ export function GrupoDetallePage() {
       <PageContainer>
         <PageHeader title={group?.name ?? "Grupo"} back={BACK} search={search} />
         <GroupSkeleton />
+      </PageContainer>
+    )
+  }
+
+  if (!group && unavailable) {
+    return (
+      <PageContainer>
+        <PageHeader title="Grupo" back={BACK} search={search} />
+        <LoadProblem title="No pudimos cargar el grupo" />
       </PageContainer>
     )
   }
@@ -75,11 +85,14 @@ export function GrupoDetallePage() {
     <PageContainer>
       <PageHeader
         title={group.name}
-        subtitle={groupSubtitle(pozos)}
+        subtitle={incomplete ? undefined : groupSubtitle(pozos)}
         back={BACK}
         search={search}
       />
-      {pozos.some((p) => p.status === "finished") ? (
+      {incomplete && pozos.length > 0 && <IncompleteNote />}
+      {incomplete && pozos.length === 0 ? (
+        <LoadProblem title="No pudimos cargar los pozos" />
+      ) : pozos.some((p) => p.status === "finished") ? (
         <GroupStats pozos={pozos} />
       ) : (
         <EmptyState icon={LeaderboardIcon} title="Todavía no hay tabla">

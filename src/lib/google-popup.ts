@@ -34,15 +34,19 @@ export function googleNeedsWarmUp(): boolean {
   return Resolver !== null && new Resolver()._shouldInitProactively
 }
 
-/** A tap on the button still works after this long, only with less certainty. */
-const GIVE_UP_MS = 5_000
+/** Firebase gives up by itself before this, except on a stalled download. */
+const GIVE_UP_MS = 60_000
 
-/** Loads the code of the window. Never rejects: the tap tries again. */
-export async function warmUpGoogle(auth: Auth): Promise<void> {
+/** Loads the code of the window. False if it couldn't: a tap tries again. */
+export async function warmUpGoogle(auth: Auth): Promise<boolean> {
   const resolver = (auth as unknown as { _popupRedirectResolver?: ResolverInternals })
     ._popupRedirectResolver
-  await Promise.race([
-    resolver?._initialize(auth).catch(() => {}),
-    new Promise((resolve) => setTimeout(resolve, GIVE_UP_MS)),
+  if (!resolver) return false
+  return Promise.race([
+    resolver._initialize(auth).then(
+      () => true,
+      () => false,
+    ),
+    new Promise<false>((resolve) => setTimeout(() => resolve(false), GIVE_UP_MS)),
   ])
 }

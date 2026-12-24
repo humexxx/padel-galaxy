@@ -64,6 +64,8 @@ export function usePlayer(id: string) {
   const { user } = useAuth()
   const [player, setPlayer] = React.useState<PlayerRecord | null>(null)
   const [hydrated, setHydrated] = React.useState(false)
+  // There may be one, but it couldn't be read.
+  const [unavailable, setUnavailable] = React.useState(false)
 
   React.useEffect(() => {
     if (!user || !id) {
@@ -72,14 +74,18 @@ export function usePlayer(id: string) {
       return
     }
     setHydrated(false)
+    let seen = false
     const unsub = onSnapshot(
       doc(db, "players", id),
       (snap) => {
+        seen ||= snap.exists()
+        setUnavailable(!seen && snap.metadata.fromCache)
         setPlayer(snap.exists() ? (snap.data() as PlayerRecord) : null)
         setHydrated(true)
       },
       (err) => {
         console.error("usePlayer subscription error:", err)
+        setUnavailable(false)
         setPlayer(null)
         setHydrated(true)
       },
@@ -87,7 +93,7 @@ export function usePlayer(id: string) {
     return unsub
   }, [user, id])
 
-  return { player, hydrated }
+  return { player, hydrated, unavailable }
 }
 
 /**

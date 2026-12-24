@@ -19,6 +19,7 @@ export function usePlayerHistory(playerId: string, sort: StandingsSort) {
   const { user, isAdmin } = useAuth()
   const [pozos, setPozos] = React.useState<Pozo[]>([])
   const [hydrated, setHydrated] = React.useState(false)
+  const [known, setKnown] = React.useState(false)
 
   React.useEffect(() => {
     if (!user || !playerId) {
@@ -30,14 +31,16 @@ export function usePlayerHistory(playerId: string, sort: StandingsSort) {
     return subscribePlayerPozos(
       { uid: user.uid, isAdmin },
       playerId,
-      (list) => {
+      (list, known = true) => {
         setPozos(list)
+        setKnown(known)
         setHydrated(true)
       },
       (err) => {
         // A failed branch still renders whatever the other one returned;
         // this only makes sure the page never hangs on the skeleton.
         console.error("usePlayerHistory subscription error:", err)
+        setKnown(false)
         setHydrated(true)
       },
     )
@@ -48,5 +51,5 @@ export function usePlayerHistory(playerId: string, sort: StandingsSort) {
     [pozos, playerId, sort],
   )
 
-  return { history, hydrated }
+  return { history, hydrated, incomplete: Boolean(user) && hydrated && !known }
 }

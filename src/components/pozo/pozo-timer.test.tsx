@@ -163,7 +163,7 @@ describe("PozoTimer", () => {
     render(<PozoTimer label="Partido" endsAt={Date.now() + 60_000} alarm />)
     expect(primeTimerAlarm).not.toHaveBeenCalled()
     act(() => {
-      window.dispatchEvent(new Event("pointerdown"))
+      window.dispatchEvent(new Event("pointerup"))
     })
     expect(primeTimerAlarm).toHaveBeenCalled()
   })
@@ -172,7 +172,7 @@ describe("PozoTimer", () => {
     window.localStorage.setItem("pg.timer-alarm-enabled", "0")
     render(<PozoTimer label="Partido" endsAt={Date.now() + 60_000} alarm />)
     act(() => {
-      window.dispatchEvent(new Event("pointerdown"))
+      window.dispatchEvent(new Event("pointerup"))
     })
     expect(primeTimerAlarm).not.toHaveBeenCalled()
   })

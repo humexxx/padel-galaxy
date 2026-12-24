@@ -23,6 +23,11 @@ const OFFLINE = "Sin conexión. Intentá de nuevo."
 const NO_POPUP =
   "Este navegador no deja abrir la ventana de Google. Entrá desde Safari o Chrome, o usá tu email."
 
+// Safari does this when the window took too long to be ready, and then a second
+// tap is enough.
+const BLOCKED_POPUP =
+  "No se abrió la ventana de Google. Tocá de nuevo. Si sigue igual, entrá desde Safari o Chrome, o usá tu email."
+
 const PROBLEMS: Record<string, LoginProblems> = {
   "auth/invalid-email": { email: "Ese email no es válido" },
   "auth/user-not-found": { email: "No existe una cuenta con ese email" },
@@ -40,8 +45,8 @@ const PROBLEMS: Record<string, LoginProblems> = {
     general: "Ya tenés una cuenta con ese email. Ingresá con tu contraseña.",
   },
   "auth/popup-closed-by-user": { cancelled: "Cancelaste el ingreso con Google" },
+  "auth/popup-blocked": { general: BLOCKED_POPUP },
   // Browsers inside other apps (Instagram, Facebook) end up in one of these.
-  "auth/popup-blocked": { general: NO_POPUP },
   "auth/operation-not-supported-in-this-environment": { general: NO_POPUP },
   "auth/web-storage-unsupported": { general: NO_POPUP },
   "auth/network-request-failed": { general: OFFLINE },

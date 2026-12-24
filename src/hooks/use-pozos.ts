@@ -18,8 +18,13 @@ import type { Pozo } from "@/lib/pozo/types"
 /**
  * `activeOnly` is a hint, not a filter: it only narrows the super-admin's
  * system-wide query. Callers that care still check `status` themselves.
+ * `complete` is for pages that say how many there are: that same query would
+ * start with only the active ones, which the navigation keeps in memory.
  */
-export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) {
+export function usePozos({
+  activeOnly = false,
+  complete = false,
+}: { activeOnly?: boolean; complete?: boolean } = {}) {
   const { user, isSuperAdmin } = useAuth()
   const [pozos, setPozos] = React.useState<Pozo[]>([])
   const [hydrated, setHydrated] = React.useState(false)
@@ -48,6 +53,7 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
           setKnown(false)
           setHydrated(true)
         },
+        { complete },
       )
     }
 
@@ -110,7 +116,7 @@ export function usePozos({ activeOnly = false }: { activeOnly?: boolean } = {}) 
       unsubOwned()
       unsubParticipant()
     }
-  }, [user, isSuperAdmin, activeOnly])
+  }, [user, isSuperAdmin, activeOnly, complete])
 
   // Empty, but not because there are none: they couldn't be read.
   const unavailable = Boolean(user) && hydrated && !known && pozos.length === 0
@@ -173,6 +179,8 @@ export function usePozo(id: string | undefined) {
   const { user } = useAuth()
   const [pozo, setPozo] = React.useState<Pozo | null>(null)
   const [hydrated, setHydrated] = React.useState(false)
+  // There may be one, but it couldn't be read.
+  const [unavailable, setUnavailable] = React.useState(false)
   // Always-fresh ref to the latest pozo. `update()` reads from here instead
   // of closing over `pozo`, so two near-simultaneous saves (e.g. debounced
   // MatchCard writes from different cards) both see the merged-latest state
@@ -188,9 +196,12 @@ export function usePozo(id: string | undefined) {
       return
     }
     setHydrated(false)
+    let seen = false
     const unsub = subscribePozo(
       id,
-      (p) => {
+      (p, known = true) => {
+        seen ||= p !== null
+        setUnavailable(!known && !seen)
         pozoRef.current = p
         setPozo(p)
         setHydrated(true)
@@ -199,6 +210,7 @@ export function usePozo(id: string | undefined) {
         // Denied (not yours, or deleted) reads as "not found" rather than
         // leaving the page on its loading state forever.
         console.error("usePozo subscription error:", err)
+        setUnavailable(false)
         pozoRef.current = null
         setPozo(null)
         setHydrated(true)
@@ -266,5 +278,5 @@ export function usePozo(id: string | undefined) {
     })
   }, [])
 
-  return { pozo, hydrated, update }
+  return { pozo, hydrated, unavailable, update }
 }

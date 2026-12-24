@@ -67,10 +67,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // uid whose profile snapshot has arrived; compared against the current
   // user so a stale value can't count for the next account.
   const [profileLoadedFor, setProfileLoadedFor] = React.useState<string | null>(null)
-  // Offline the token can't be renewed, and with it the claims are unknown.
-  const [claimsUnknown, setClaimsUnknown] = React.useState(false)
   const [loading, setLoading] = React.useState(true)
   const [googleLoading, setGoogleLoading] = React.useState(googleNeedsWarmUp)
+  // While a new account may still be turned away, its profile isn't written:
+  // it would outlive the account, and inviting that person would find it.
+  const vetting = React.useRef<Promise<boolean>>(Promise.resolve(true))
 
   // Listen to auth state. On every sign-in we also call ensureUserProfile —
   // it's idempotent, so re-runs across page loads are cheap (single read +
@@ -81,13 +82,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (next) {
         const token = await next.getIdTokenResult().catch(() => null)
         if (!token) {
-          // Without this the start screen would never go away. When the signal
-          // is back the token is renewed, and that brings us here again.
-          setClaimsUnknown(true)
+          // Offline it can't be renewed, and waiting for it would leave the
+          // start screen up. With the signal it is, and brings us here again.
           setLoading(false)
           return
         }
-        setClaimsUnknown(false)
         const claims = {
           admin: token.claims.admin === true,
           superadmin: token.claims.superadmin === true,
@@ -97,18 +96,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Fire-and-forget — the subscription below will pick up the role
         // change once the doc is written. Errors logged but not thrown,
         // since they shouldn't block sign-in.
-        ensureUserProfile({
-          uid: next.uid,
-          email: next.email ?? "",
-          displayName: next.displayName ?? "",
-          // From the token, not `next.emailVerified`: the rules compare the
-          // mirrored value against the token claim, and right after a user
-          // verifies the two can disagree until the token refreshes.
-          emailVerified: token.claims.email_verified === true,
-          claims,
-        }).catch((err) => console.error("ensureUserProfile failed:", err))
+        const saveProfile = async () => {
+          if (!(await vetting.current) || auth.currentUser?.uid !== next.uid) return
+          await ensureUserProfile({
+            uid: next.uid,
+            email: next.email ?? "",
+            displayName: next.displayName ?? "",
+            // From the token, not `next.emailVerified`: the rules compare the
+            // mirrored value against the token claim, and right after a user
+            // verifies the two can disagree until the token refreshes.
+            emailVerified: token.claims.email_verified === true,
+            claims,
+          })
+        }
+        saveProfile().catch((err) => console.error("ensureUserProfile failed:", err))
       } else {
-        setClaimsUnknown(false)
         setClaimAdmin(false)
         setClaimSuperAdmin(false)
         setDocRole(null)
@@ -120,8 +122,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signedOut = !loading && user === null
   React.useEffect(() => {
-    if (signedOut && googleLoading) void warmUpGoogle(auth).then(() => setGoogleLoading(false))
-  }, [signedOut, googleLoading])
+    if (!signedOut || !googleNeedsWarmUp()) return
+    let current = true
+    const warmUp = async () => {
+      setGoogleLoading(true)
+      const ready = await warmUpGoogle(auth)
+      if (!current) return
+      setGoogleLoading(false)
+      if (ready) window.removeEventListener("online", warmUp)
+    }
+    window.addEventListener("online", warmUp)
+    void warmUp()
+    return () => {
+      current = false
+      window.removeEventListener("online", warmUp)
+    }
+  }, [signedOut])
 
   // Subscribe to the user's profile doc to track role changes in real
   // time (e.g. superadmin promotes them in another tab → role updates
@@ -143,8 +159,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signInWithEmailAndPassword(auth, email, password)
   }, [])
 
+  /** Runs a sign-up that may end in `SignupsDisabledError`. */
+  const vet = React.useCallback(async (signUp: () => Promise<void>) => {
+    let settle: (accepted: boolean) => void = () => {}
+    vetting.current = new Promise((resolve) => (settle = resolve))
+    try {
+      await signUp()
+    } catch (err) {
+      if (err instanceof SignupsDisabledError) settle(false)
+      throw err
+    } finally {
+      settle(true)
+    }
+  }, [])
+
   const signUpWithEmail = React.useCallback(
-    async (email: string, password: string, displayName?: string) => {
+    (email: string, password: string, displayName?: string) => vet(async () => {
       const settings = await getAppSettings()
       // Create the user first — both invite checks (admin + player) require
       // auth context to read Firestore. We delete the account after the
@@ -165,11 +195,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await sendEmailVerification(cred.user, {
         url: `${window.location.origin}/pozos`,
       }).catch((err) => console.error("sendEmailVerification failed:", err))
-    },
-    [],
+    }),
+    [vet],
   )
 
-  const signInWithGoogle = React.useCallback(async () => {
+  const signInWithGoogle = React.useCallback(() => vet(async () => {
     const provider = new GoogleAuthProvider()
     provider.setCustomParameters({ prompt: "select_account" })
     // The popup opens first, synchronously inside the click: Safari blocks
@@ -187,7 +217,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new SignupsDisabledError()
       }
     }
-  }, [])
+  }), [vet])
 
   const signOut = React.useCallback(async () => {
     await fbSignOut(auth)
@@ -207,7 +237,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user !== null &&
     !claimAdmin &&
     !claimSuperAdmin &&
-    (profileLoadedFor !== user.uid || (claimsUnknown && docRole === null))
+    profileLoadedFor !== user.uid
 
   const value = React.useMemo<AuthState>(
     () => ({

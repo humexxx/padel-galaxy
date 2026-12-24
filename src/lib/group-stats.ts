@@ -1,6 +1,5 @@
 import {
   collection,
-  onSnapshot,
   orderBy,
   query,
   where,
@@ -8,6 +7,7 @@ import {
 } from "firebase/firestore"
 
 import { db } from "@/lib/firebase"
+import { subscribeList, type OnList } from "@/lib/storage-list"
 import { computeStandings, sortStandings, type StandingsSort } from "@/lib/pozo/standings"
 import { decodePozo, type StoredPozo } from "@/lib/pozo/codec"
 import type { PlayerStanding, Pozo } from "@/lib/pozo/types"
@@ -72,7 +72,7 @@ export function isoWeekKey(date: Date): string {
  */
 export function subscribeGroupPozos(
   groupId: string,
-  onData: (pozos: Pozo[]) => void,
+  onData: OnList<Pozo>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(
@@ -80,11 +80,9 @@ export function subscribeGroupPozos(
     where("groupId", "==", groupId),
     orderBy("createdAt", "asc"),
   )
-  return onSnapshot(
-    q,
-    (snap) => onData(snap.docs.map((d) => decodePozo(d.data() as StoredPozo))),
-    onError,
-  )
+  return subscribeList(q, (d) => decodePozo(d.data() as StoredPozo), onData, onError, {
+    complete: true,
+  })
 }
 
 /**
@@ -104,7 +102,7 @@ export function subscribeGroupPozos(
 export function subscribeParticipantGroupPozos(
   uid: string,
   groupId: string,
-  onData: (pozos: Pozo[]) => void,
+  onData: OnList<Pozo>,
   onError?: (err: Error) => void,
 ): Unsubscribe {
   // orderBy `createdAt desc` to reuse the existing composite index
@@ -118,15 +116,12 @@ export function subscribeParticipantGroupPozos(
     where("linkedUids", "array-contains", uid),
     orderBy("createdAt", "desc"),
   )
-  return onSnapshot(
+  return subscribeList(
     q,
-    (snap) => {
-      const filtered = snap.docs
-        .map((d) => decodePozo(d.data() as StoredPozo))
-        .filter((p) => p.groupId === groupId)
-        .reverse()
-      onData(filtered)
-    },
+    (d) => decodePozo(d.data() as StoredPozo),
+    // What is in memory is all of them: the navigation keeps this same query.
+    (list, known) =>
+      onData(list.filter((p) => p.groupId === groupId).reverse(), known || list.length > 0),
     onError,
   )
 }

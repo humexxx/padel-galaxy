@@ -14,13 +14,14 @@ vi.mock("firebase/firestore", async (original) => ({
   query: () => ({}),
   orderBy: () => ({}),
   where: () => ({}),
+  doc: () => ({}),
   onSnapshot,
 }))
 
 import { useClasses } from "./use-classes"
 import { useGroups } from "./use-groups"
-import { usePlayers } from "./use-players"
-import { usePozos } from "./use-pozos"
+import { usePlayer, usePlayers } from "./use-players"
+import { usePozo, usePozos } from "./use-pozos"
 
 /** The server, or the phone's own memory, answers the hook's nth query. */
 function answer(nth: number, docs: object[], fromCache = false) {
@@ -92,5 +93,35 @@ describe("usePozos", () => {
     answer(0, [])
     answer(1, [])
     expect(renders).toBe(before)
+  })
+})
+
+describe.each([
+  ["usePozo", () => usePozo("p1")],
+  ["usePlayer", () => usePlayer("p1")],
+])("%s", (_, useOne) => {
+  /** Told apart from the options, which not every subscription has. */
+  const answerOne = (data: object | null, fromCache: boolean) =>
+    act(() =>
+      onSnapshot.mock.calls[0].find((arg) => typeof arg === "function")({
+        exists: () => data !== null,
+        data: () => data,
+        metadata: { fromCache },
+      }),
+    )
+
+  it("isn't missing when nobody answered", () => {
+    const { result } = renderHook(() => useOne())
+    answerOne(null, true)
+    expect(result.current).toMatchObject({ hydrated: true, unavailable: true })
+    answerOne(null, false)
+    expect(result.current).toMatchObject({ hydrated: true, unavailable: false })
+  })
+
+  it("is missing when it was there and this phone deleted it", () => {
+    const { result } = renderHook(() => useOne())
+    answerOne({ id: "p1", players: [], matches: [] }, false)
+    answerOne(null, true)
+    expect(result.current.unavailable).toBe(false)
   })
 })

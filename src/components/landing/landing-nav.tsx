@@ -13,7 +13,7 @@ const SECTIONS = [
 
 export function LandingNav() {
   return (
-    <header className="flex h-16 items-center gap-2 lg:h-20">
+    <header className="flex min-h-16 flex-wrap items-center gap-2 lg:min-h-20">
       <Link
         to="/"
         className="flex min-h-12 shrink-0 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -33,7 +33,7 @@ export function LandingNav() {
       </nav>
       <div className="ml-auto flex items-center gap-2">
         <InstallAppButton className="max-[22.4rem]:hidden" />
-        <Button asChild variant="secondary">
+        <Button asChild variant="outline">
           <Link to="/login">Ingresar</Link>
         </Button>
         <Button asChild className="hidden sm:inline-flex">

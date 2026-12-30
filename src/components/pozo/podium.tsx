@@ -28,7 +28,7 @@ export function Podium({ standings }: Props) {
             style={{ animationDelay: `${delay}ms` }}
             className="flex min-w-0 flex-1 animate-in flex-col items-center text-center duration-500 ease-[cubic-bezier(0.05,0.7,0.1,1)] fill-mode-both fade-in-0 slide-in-from-bottom-12 motion-reduce:animate-none"
           >
-            {winner && <CrownIcon filled className="mb-1 size-7 text-amber-500" />}
+            {winner && <CrownIcon data-slot="crown" filled className="mb-1 size-7 text-amber-500" />}
             <span className="flex -space-x-3">
               {names.map((name) => (
                 <Monogram

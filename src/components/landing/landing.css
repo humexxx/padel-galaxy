@@ -1,3 +1,49 @@
+/* A white page with its panels in the app's grey. In the dark the page is the
+ * darkest tone, as in the app, and the panels go one up. */
+:root:not(.dark):has([data-slot="landing"]),
+:root:not(.dark) body:has([data-slot="landing"]) {
+  background-color: var(--card);
+}
+
+/* One accent on the whole page: the app's colours for people and medals would
+ * compete with it from every picture. */
+[data-slot="landing"] {
+  --panel: var(--background);
+  --gold: var(--ball);
+  --gold-foreground: var(--ball-foreground);
+  --silver: var(--secondary);
+  --silver-foreground: var(--secondary-foreground);
+  --bronze: color-mix(in srgb, var(--secondary) 45%, var(--card));
+  --bronze-foreground: var(--foreground);
+}
+[data-slot="landing"] [data-slot="monogram"] {
+  background-color: var(--secondary) !important;
+  color: var(--secondary-foreground);
+}
+[data-slot="landing"] [data-slot="crown"] {
+  color: var(--primary);
+}
+.dark [data-slot="landing"] {
+  --panel: var(--card);
+  --bronze: color-mix(in srgb, var(--secondary-foreground) 25%, var(--card));
+}
+
+/* The names in the pictures don't fit on the narrowest phones. */
+@media (max-width: 23rem) {
+  [data-slot="landing"] [data-slot="picture"] > :not([data-slot="phone"], svg) {
+    zoom: 0.8;
+  }
+}
+
+/* What is pressed on the court has the colour of the ball. */
+[data-slot="court"] {
+  --primary: var(--ball);
+  --primary-foreground: var(--ball-foreground);
+  --ring: var(--ball);
+  --background: var(--court);
+  --foreground: var(--court-foreground);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   :root:has([data-slot="landing"]) {
     scroll-behavior: smooth;

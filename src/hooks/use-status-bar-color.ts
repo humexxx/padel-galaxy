@@ -1,10 +1,10 @@
 import * as React from "react"
 import { useTheme } from "next-themes"
 
-/** Same values as `--background` and `--surface-container` in index.css. */
+/** Same values as in index.css. `landing` is the page of landing.css. */
 const COLORS = {
-  light: { page: "#f0f4f9", bar: "#e4eaf3" },
-  dark: { page: "#131314", bar: "#282a2c" },
+  light: { page: "#f0f4f9", bar: "#e4eaf3", landing: "#ffffff" },
+  dark: { page: "#131314", bar: "#282a2c", landing: "#131314" },
 }
 
 /**
@@ -12,7 +12,7 @@ const COLORS = {
  * `theme-color`. On its own it is the page's (see theme-provider.tsx); this
  * is for an app bar that has another one, or a page over that bar.
  */
-export function useStatusBarColor(tone: "page" | "bar" | null) {
+export function useStatusBarColor(tone: "page" | "bar" | "landing" | null) {
   const { resolvedTheme } = useTheme()
   React.useEffect(() => {
     if (!tone) return

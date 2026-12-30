@@ -26,7 +26,7 @@ export function LivePozoPicture({ className }: { className?: string }) {
         <MoreVertIcon />
       </div>
       <div className="px-4 pt-2">
-        <ClockPicture className="rounded-[28px] bg-success-container px-5 pt-2 pb-4 text-success-container-foreground" />
+        <ClockPicture className="rounded-[28px] bg-secondary px-5 pt-2 pb-4 text-secondary-foreground" />
         <div className="mt-4 grid h-12 grid-cols-2 items-center border-b text-center text-sm font-medium">
           <p className="relative flex h-full items-center justify-center text-primary">
             Partidos

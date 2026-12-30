@@ -53,6 +53,10 @@
   --color-silver-foreground: var(--silver-foreground);
   --color-bronze: var(--bronze);
   --color-bronze-foreground: var(--bronze-foreground);
+  --color-court: var(--court);
+  --color-court-foreground: var(--court-foreground);
+  --color-ball: var(--ball);
+  --color-ball-foreground: var(--ball-foreground);
   --color-inverse-surface: var(--inverse-surface);
   --color-inverse-foreground: var(--inverse-foreground);
   --color-inverse-primary: var(--inverse-primary);
@@ -74,6 +78,7 @@
  *   surface-bright = what floats or stands out over the bars
  *   accent      = the hover/pressed state layer on menus and list rows
  *   border      = outline variant           input     = outline (field borders)
+ *   court, ball = the landing page's own: a court at night and its ball
  * Surfaces are told apart by tone. A card needs no border or shadow. */
 :root {
   --background: #f0f4f9;
@@ -108,6 +113,10 @@
   --silver-foreground: #2b3137;
   --bronze: #ffd8bd;
   --bronze-foreground: #4a2500;
+  --court: #0a2458;
+  --court-foreground: #ffffff;
+  --ball: #dcf14e;
+  --ball-foreground: #1c2400;
   --inverse-surface: #303030;
   --inverse-foreground: #f2f2f2;
   --inverse-primary: #a8c7fa;
@@ -155,6 +164,10 @@
   --silver-foreground: #e3e8ee;
   --bronze: #713a12;
   --bronze-foreground: #ffd8bd;
+  --court: #102a5e;
+  --court-foreground: #ffffff;
+  --ball: #dcf14e;
+  --ball-foreground: #1c2400;
   --inverse-surface: #e3e3e3;
   --inverse-foreground: #303030;
   --inverse-primary: #0b57d0;
@@ -176,7 +189,8 @@
     [data-slot="sheet-edge"],
     [data-slot="dialog-content"],
     [data-slot="popover-content"],
-    [data-slot="navigation-drawer"]
+    [data-slot="navigation-drawer"],
+    [data-panel]
   ) {
   --background: #1e1f20;
   --card: #2d2f31;

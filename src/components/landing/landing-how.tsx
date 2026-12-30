@@ -6,7 +6,6 @@ import { SetupPicture } from "@/components/landing/pictures/setup"
 import { PODIUM, ROUND } from "@/components/landing/sample-pozo"
 import { SectionTitle } from "@/components/landing/section-title"
 import { Podium } from "@/components/pozo/podium"
-import { Cookie } from "@/components/ui/empty-state"
 
 export function LandingHow() {
   return (
@@ -58,16 +57,21 @@ function Step({
   return (
     <li
       data-reveal
-      className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:items-center sm:gap-10 lg:flex lg:flex-col lg:items-stretch lg:gap-6"
+      className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-center md:gap-10 lg:flex lg:flex-col lg:items-stretch lg:gap-6"
     >
-      <Picture className="flex h-80 flex-col overflow-hidden rounded-[28px] bg-muted px-5 pt-6 sm:h-[21.5rem] sm:px-6 lg:px-4 xl:px-6">
+      <Picture
+        data-panel
+        className="flex h-80 flex-col overflow-hidden rounded-[28px] bg-(--panel) px-5 pt-6 sm:h-[21.5rem] sm:px-6 lg:px-4 xl:px-6"
+      >
         {children}
       </Picture>
       <div>
-        <Cookie className="size-12">
-          <span className="relative font-rounded text-xl font-medium">{number}</span>
-        </Cookie>
-        <h3 className="mt-3 text-2xl leading-8 text-balance">{title}</h3>
+        <h3 className="flex gap-3 text-2xl leading-8 text-balance">
+          <span aria-hidden className="font-rounded font-medium text-primary">
+            {number}
+          </span>
+          {title}
+        </h3>
         <p className="mt-2 text-base text-pretty text-muted-foreground">{text}</p>
       </div>
     </li>

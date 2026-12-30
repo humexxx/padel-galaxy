@@ -17,21 +17,19 @@ export function LandingFeatures() {
           wide
           title="Otra pareja en cada ronda"
           text="La app evita repetir compañeros. Elegís si los equipos salen parejos o al azar, o jugás con parejas fijas."
-          className="bg-secondary text-secondary-foreground"
         >
           <PartnersPicture />
         </Feature>
         <Feature
           title="Un reloj para todas las canchas"
           text="Cuenta el calentamiento, cada ronda y el pozo entero. Cuando se termina el tiempo, suena una alarma."
-          className="bg-success-container text-success-container-foreground"
+          className="bg-court text-court-foreground"
         >
           <ClockPicture large className="pb-6 lg:pb-8" />
         </Feature>
         <Feature
           title="Resultados con un toque"
           text="Números grandes, un toque por pareja. Se guardan solos y aparecen al momento en los demás celulares."
-          className="bg-gold text-gold-foreground"
         >
           <ScorePadPicture />
         </Feature>
@@ -39,7 +37,6 @@ export function LandingFeatures() {
           wide
           title="Posiciones al instante"
           text="La tabla cambia con cada resultado. Ordenala por games, partidos ganados o puntos."
-          className="bg-bronze text-bronze-foreground"
         >
           <StandingsPicture />
         </Feature>
@@ -59,21 +56,22 @@ function Feature({
   text: string
   /** Takes the larger part of the row, with the picture at the side. */
   wide?: boolean
-  className: string
+  className?: string
   children: React.ReactNode
 }) {
   return (
     <li
       data-reveal
+      data-panel
       className={cn(
-        "flex flex-col overflow-hidden rounded-[28px]",
+        "flex flex-col overflow-hidden rounded-[28px] bg-(--panel)",
         wide ? "xl:col-span-7 xl:grid xl:grid-cols-2" : "xl:col-span-5",
         className,
       )}
     >
       <div className="p-6 lg:p-8">
         <h3 className="text-2xl leading-8 text-balance lg:text-[1.75rem] lg:leading-9">{title}</h3>
-        <p className="mt-2 max-w-md text-base text-pretty">{text}</p>
+        <p className="mt-2 max-w-md text-base text-pretty opacity-80">{text}</p>
       </div>
       <Picture
         className={cn(

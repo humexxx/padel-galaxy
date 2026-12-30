@@ -33,6 +33,8 @@ The scale in use:
 - The filled blue is for the main action. What is selected uses `secondary`.
 - Cards are plain. Colour goes on what needs attention, such as a pozo whose time is up.
 
+The landing page has a palette of its own, a court at night: white, light grey panels, `court` for the few blocks that stand out and `ball` as the only accent. Its pictures of the app use it too (`landing.css`).
+
 Measure a changed screen with `ui-galaxy`'s `scripts/measure-grid.js`.
 
 ## Bars and scrolling

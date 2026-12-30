@@ -44,7 +44,11 @@ export function LandingStats() {
           ))}
         </ul>
       </div>
-      <Picture data-reveal className="rounded-[28px] bg-muted px-4 py-6 sm:p-10 lg:order-first">
+      <Picture
+        data-reveal
+        data-panel
+        className="rounded-[28px] bg-(--panel) px-4 py-6 sm:p-10 lg:order-first"
+      >
         <PlayerPicture />
       </Picture>
     </section>
@@ -65,7 +69,11 @@ export function LandingClasses() {
           teléfono.
         </p>
       </div>
-      <Picture data-reveal className="rounded-[28px] bg-muted px-4 py-6 sm:p-10">
+      <Picture
+        data-reveal
+        data-panel
+        className="rounded-[28px] bg-(--panel) px-4 py-6 sm:p-10"
+      >
         <AgendaPicture />
       </Picture>
     </section>

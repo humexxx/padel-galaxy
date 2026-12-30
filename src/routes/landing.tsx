@@ -8,8 +8,10 @@ import { LandingHero } from "@/components/landing/landing-hero"
 import { LandingHow } from "@/components/landing/landing-how"
 import { LandingNav } from "@/components/landing/landing-nav"
 import { LandingClasses, LandingStats } from "@/components/landing/landing-stats"
+import { useStatusBarColor } from "@/hooks/use-status-bar-color"
 
 export function LandingPage() {
+  useStatusBarColor("landing")
   // A link straight to a section gets here before the page's code does, when
   // the browser finds nothing to scroll to.
   React.useLayoutEffect(() => {

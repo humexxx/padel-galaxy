@@ -93,7 +93,7 @@ export function JugadoresPage() {
                 key={value}
                 selected={state === value}
                 onClick={() => setState(state === value ? null : value)}
-                className={cn("gap-1.5 pr-2.5", state === value ? "pl-1.5" : "pl-2.5")}
+                className={cn("pr-3", state === value ? "pl-2" : "pl-3")}
               >
                 {label}{" "}
                 <span className="font-normal tabular-nums">

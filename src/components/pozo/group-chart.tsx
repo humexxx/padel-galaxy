@@ -83,11 +83,11 @@ export function GroupChart({ subtitle, stops, weekly, players, slots, onSlotsCha
   return (
     <section
       aria-labelledby="group-chart-title"
-      className="@container rounded-[20px] bg-card px-4 pt-5 pb-3 text-card-foreground"
+      className="@container rounded-[20px] bg-card px-4 py-4 text-card-foreground"
     >
-      <div className="flex items-start justify-between gap-2 pl-1">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="group-chart-title" className="text-lg leading-6">
+          <h2 id="group-chart-title" className="text-base leading-6 font-medium">
             Evolución
           </h2>
           <p
@@ -118,7 +118,7 @@ export function GroupChart({ subtitle, stops, weekly, players, slots, onSlotsCha
                   selected={style !== undefined}
                   onClick={() => toggle(p.id)}
                   aria-label={p.name}
-                  className="gap-1.5 pr-3 pl-2.5 [&>svg]:hidden"
+                  className="pr-3 pl-3 [&>svg]:hidden"
                 >
                   <LineKey style={style} />
                   {names.get(p.id)}
@@ -157,7 +157,7 @@ function Chart({
 
   return (
     <>
-      <div className="mt-2 pl-1">
+      <div className="mt-2">
         <p className="flex items-baseline gap-2">
           {weekly ? (
             <span className="truncate text-base">{stop.title}</span>

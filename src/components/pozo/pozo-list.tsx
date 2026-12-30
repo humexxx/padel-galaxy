@@ -36,7 +36,7 @@ type Props = {
 }
 
 /** One pozo on court gets the whole width, several share it. */
-const CARDS = "grid grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-2 sm:gap-3"
+const CARDS = "grid grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-2 sm:gap-4"
 
 /** Every pozo that isn't finished: first the ones on court, then the rest. */
 export function PozoList({ pozos, hydrated }: Props) {
@@ -55,7 +55,7 @@ export function PozoList({ pozos, hydrated }: Props) {
     canDelete(pozo) && <PozoMenu pozo={pozo} onDelete={() => setToDelete(pozo)} />
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {started.length > 0 && (
         <StartedPozos
           pozos={started}
@@ -195,11 +195,11 @@ function NoPozos({ canCreate }: { canCreate: boolean }) {
 function PozoListSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label="Cargando pozos" className={CARDS}>
-      <div className="rounded-[28px] bg-card p-5">
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="mt-2 h-4 w-2/5" />
-        <Skeleton className="mt-5 h-12 w-40 rounded-xl" />
-        <Skeleton className="mt-5 h-1" />
+      <div className="rounded-[20px] bg-card p-4">
+        <Skeleton className="h-7 w-1/2" />
+        <Skeleton className="mt-1 h-4 w-2/5" />
+        <Skeleton className="mt-5 h-14 w-40 rounded-xl" />
+        <Skeleton className="mt-4 h-1" />
       </div>
     </div>
   )

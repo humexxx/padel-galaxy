@@ -139,7 +139,7 @@ function onPhone() {
   vi.spyOn(window, "matchMedia").mockImplementation(
     (query) =>
       ({
-        matches: query === "(max-width: 39.99rem)",
+        matches: query === "(max-width: 37.49rem)",
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       }) as unknown as MediaQueryList,

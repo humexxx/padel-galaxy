@@ -39,7 +39,7 @@ function ListSection({
     >
       {(title || action) && (
         <div className="flex min-h-6 items-center justify-between gap-2 px-4">
-          <h2 id={id} className="text-sm font-medium text-muted-foreground">
+          <h2 id={id} className="text-base leading-6 font-medium">
             {title}
           </h2>
           {action}
@@ -52,6 +52,7 @@ function ListSection({
 
 const rowClass =
   "flex min-h-14 items-stretch rounded-[4px] bg-card text-card-foreground first:rounded-t-[20px] last:rounded-b-[20px]"
+const twoLines = "min-h-18"
 const rowTargetClass =
   "transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-foreground/10"
 
@@ -127,6 +128,7 @@ function ListRow({
       data-slot="list-row"
       className={cn(
         rowClass,
+        supporting && twoLines,
         // With large text a stepper leaves no room for the name of what it
         // sets, and goes to a line of its own.
         "group/row has-data-[slot=stepper]:flex-wrap",
@@ -168,7 +170,7 @@ function SwitchRow({
 }: SettingRowProps & { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
   const id = React.useId()
   return (
-    <li data-slot="list-row" className={rowClass}>
+    <li data-slot="list-row" className={cn(rowClass, supporting && twoLines)}>
       <label
         className={cn(
           "flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-[inherit] px-4 py-3",
@@ -232,6 +234,7 @@ function RadioList<T extends string>({
           data-slot="list-row"
           className={cn(
             rowClass,
+            option.supporting && twoLines,
             rowTargetClass,
             "cursor-pointer items-center gap-4 px-4 py-3 hover:bg-[color-mix(in_srgb,var(--foreground)_5%,var(--card))] active:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--card))]",
             (disabled || option.disabled) && "pointer-events-none opacity-40",
@@ -273,7 +276,7 @@ function ListSkeleton({ rows = 6, avatar = true }: { rows?: number; avatar?: boo
         {Array.from({ length: rows }, (_, i) => (
           <li
             key={i}
-            className="flex h-[4.5rem] items-center gap-4 rounded-[4px] bg-card px-4 first:rounded-t-[20px] last:rounded-b-[20px]"
+            className="flex h-18 items-center gap-4 rounded-[4px] bg-card px-4 first:rounded-t-[20px] last:rounded-b-[20px]"
           >
             {avatar && <Skeleton className="size-10 shrink-0 rounded-full" />}
             <span className="flex-1 space-y-2">

@@ -77,7 +77,7 @@ export function FinishedPozo({ pozo, onChangeGroup }: Props) {
       {played ? (
         <section
           aria-label="Podio"
-          className="overflow-hidden rounded-[28px] bg-card px-4 pt-6 text-card-foreground"
+          className="overflow-hidden rounded-[20px] bg-card px-4 pt-6 text-card-foreground"
         >
           <Podium standings={podiumStandings} />
         </section>
@@ -102,7 +102,7 @@ export function FinishedPozo({ pozo, onChangeGroup }: Props) {
               decided={decided}
             />
           </TabsContent>
-          <TabsContent value="matches" className="space-y-6">
+          <TabsContent value="matches" className="space-y-8">
             {rounds.map(({ round, matches }) => (
               <ListSection
                 key={round}

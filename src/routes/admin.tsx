@@ -90,12 +90,12 @@ export function AdminPage() {
       ) : (
         <div
           className={cn(
-            "grid grid-cols-1 gap-6",
+            "grid grid-cols-1 gap-8",
             // Results read from the top left, whichever list they are in.
             searching ? "lg:w-[calc(50%-0.75rem)]" : "lg:grid-cols-2 lg:items-start",
           )}
         >
-          <div className="space-y-6 empty:hidden">
+          <div className="space-y-8 empty:hidden">
             <AdminsSection admins={found.admins} loading={loadingAdmins} filtered={searching} />
             <InvitesSection invites={found.invites} accounts={users} />
             {!searching && <SignupsSection />}

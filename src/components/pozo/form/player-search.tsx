@@ -186,7 +186,7 @@ export function PlayerSearch({
                   <span
                     id={`${id}-title-${s}`}
                     role="presentation"
-                    className="px-4 pt-1 pb-1.5 text-sm font-medium text-muted-foreground"
+                    className="px-4 pt-1 pb-1 text-sm font-medium text-muted-foreground"
                   >
                     {title}
                   </span>

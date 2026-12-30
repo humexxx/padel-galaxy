@@ -124,13 +124,13 @@ export function PozoTimer({
     <section
       aria-label="Reloj"
       className={cn(
-        "@container relative rounded-[28px] transition-colors duration-500",
+        "@container relative rounded-[20px] transition-colors duration-500",
         ended
           ? "bg-destructive-container text-destructive-container-foreground"
           : warmup
             ? "bg-warning-container text-warning-container-foreground"
             : "bg-success-container text-success-container-foreground",
-        warmup ? "flex flex-col items-center px-6 py-12 text-center" : "px-5 pt-2 pb-4 sm:pt-3",
+        warmup ? "flex flex-col items-center px-6 py-12 text-center" : "px-4 pt-2 pb-4 sm:pt-3",
       )}
     >
       {/* The clock of a match is one line from `sm` up: time, round, whole pozo, bell. */}
@@ -162,7 +162,7 @@ export function PozoTimer({
               }}
               aria-label={alarmEnabled ? "Silenciar alarma" : "Activar alarma"}
               className={cn(
-                "after:absolute after:-inset-[5px] sm:after:-inset-[7px]",
+                "after:absolute after:-inset-1",
                 warmup ? "absolute top-3 right-3" : "relative -mr-2 sm:order-4",
               )}
             >

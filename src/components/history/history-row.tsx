@@ -65,7 +65,7 @@ export const HistoryRow = React.memo(function HistoryRow({
     <li
       data-slot="list-row"
       className={cn(
-        "group/row relative flex min-h-[4.5rem] items-center rounded-[4px] bg-card pl-4 text-card-foreground first:rounded-t-[20px] last:rounded-b-[20px]",
+        "group/row relative flex min-h-18 items-center rounded-[4px] bg-card pl-4 text-card-foreground first:rounded-t-[20px] last:rounded-b-[20px]",
         menuSpace ? "pr-2" : "pr-4",
       )}
     >

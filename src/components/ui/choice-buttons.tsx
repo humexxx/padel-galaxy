@@ -38,7 +38,7 @@ export function ChoiceButtons<T extends string | number>({
           value={value}
           nativeButton
           render={<button type="button" />}
-          className="state-layer flex min-h-12 min-w-fit flex-1 items-center justify-center gap-2 rounded-lg bg-muted px-2 text-sm font-medium text-muted-foreground tabular-nums transition-[color,background-color,border-radius] duration-200 outline-none select-none first:rounded-l-3xl last:rounded-r-3xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-40 data-checked:rounded-3xl data-checked:bg-primary data-checked:text-primary-foreground data-checked:focus-visible:ring-primary-foreground"
+          className="state-layer flex min-h-12 min-w-fit flex-1 items-center justify-center gap-2 rounded-lg bg-card px-2 text-sm font-medium text-muted-foreground tabular-nums transition-[color,background-color,border-radius] duration-200 outline-none select-none first:rounded-l-3xl last:rounded-r-3xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-40 data-checked:rounded-3xl data-checked:bg-secondary data-checked:text-secondary-foreground"
         >
           {Icon && <Icon className="size-5 shrink-0" />}
           {label}

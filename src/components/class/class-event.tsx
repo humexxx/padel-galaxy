@@ -55,7 +55,7 @@ export function ClassEvent({ record, now, onOpen, onToggleDone }: Props) {
         id={classEventId(record.id)}
         aria-haspopup="dialog"
         onClick={() => onOpen(record)}
-        className={cn("min-w-0 flex-1 px-4 py-3 text-left", TARGET)}
+        className={cn("flex min-h-18 min-w-0 flex-1 flex-col justify-center px-4 py-3 text-left", TARGET)}
       >
         <span className="block text-base leading-6">
           <StudentNames
@@ -65,7 +65,7 @@ export function ClassEvent({ record, now, onOpen, onToggleDone }: Props) {
         </span>
         {/* Each fact brings its own dot, and the one that starts a line is
             pulled out of sight. */}
-        <span className="block overflow-hidden text-sm leading-5 tabular-nums">
+        <span className="block w-full overflow-hidden text-sm leading-5 tabular-nums">
           <span className="-ml-3 flex flex-wrap">
             {facts.map((fact) => (
               <span
@@ -78,7 +78,7 @@ export function ClassEvent({ record, now, onOpen, onToggleDone }: Props) {
           </span>
         </span>
         {record.notes && (
-          <span className="mt-0.5 flex items-center gap-1.5 text-sm leading-5">
+          <span className="flex items-center gap-2 text-sm leading-5">
             <NotesIcon className="size-4 shrink-0" />
             <span className="truncate">{record.notes}</span>
           </span>

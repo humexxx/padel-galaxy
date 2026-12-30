@@ -216,8 +216,8 @@ export function PozoForm() {
       />
 
       <form id={formId} onSubmit={handleSubmit} noValidate className="@container">
-        <div className="grid grid-cols-1 items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <div inert={submitting} className="space-y-6">
+        <div className="grid grid-cols-1 items-start gap-8 @2xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div inert={submitting} className="space-y-8">
             <ModePicker value={byPairs ? "parejas" : "americano"} onChange={form.changeFormat} />
             <List>
               <ListRow
@@ -255,10 +255,10 @@ export function PozoForm() {
             </ListSection>
           </div>
 
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-8">
             {!isMobile && <div className="px-4">{status}</div>}
 
-            <div inert={submitting} className="space-y-6">
+            <div inert={submitting} className="space-y-8">
               <ListSection title="Detalles">
                 <div className="space-y-4 pt-1">
                   <TextField

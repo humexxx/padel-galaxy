@@ -18,7 +18,7 @@ export function StatGroup({ className, ...props }: React.ComponentProps<"dl">) {
 
 export function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div data-slot="stat" className="flex min-w-0 flex-col-reverse justify-end gap-0.5 bg-card px-2 py-4 text-center">
+    <div data-slot="stat" className="flex min-w-0 flex-col-reverse justify-end bg-card px-2 py-4 text-center">
       <dt className="truncate text-xs text-muted-foreground">{label}</dt>
       <dd className="truncate text-2xl leading-8">{value}</dd>
     </div>

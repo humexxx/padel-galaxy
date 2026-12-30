@@ -81,7 +81,7 @@ export function ChosenPlayers({ form, roster, onAdd, last, onRepeat }: Props) {
         {empty && last === undefined && (
           <li
             aria-hidden
-            className="col-span-full flex h-[4.5rem] items-center gap-4 rounded-[4px] bg-card px-4"
+            className="col-span-full flex h-18 items-center gap-4 rounded-[4px] bg-card px-4"
           >
             <Skeleton className="size-10 shrink-0 rounded-full" />
             <span className="flex-1 space-y-2">

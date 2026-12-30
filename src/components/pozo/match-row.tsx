@@ -28,7 +28,7 @@ export function MatchRow({
           <span className="block wrap-break-word">{name(match.teamA.playerA)}</span>
           <span className="mt-1 block wrap-break-word">{name(match.teamA.playerB)}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-1.5 text-xl tabular-nums">
+        <span className="flex shrink-0 items-center gap-2 text-xl tabular-nums">
           <span className={cn("min-w-6 text-right", played && gamesA < gamesB && "text-muted-foreground")}>
             {gamesA ?? "–"}
           </span>

@@ -9,7 +9,7 @@ const originalMatchMedia = window.matchMedia
 
 function mockScreen(phone: boolean) {
   window.matchMedia = ((query: string) => ({
-    matches: phone && query === "(max-width: 39.99rem)",
+    matches: phone && query === "(max-width: 37.49rem)",
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   })) as unknown as typeof window.matchMedia

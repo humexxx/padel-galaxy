@@ -26,5 +26,5 @@ export function useMediaQuery(query: string): boolean {
  * Tailwind's breakpoints: in px, a larger text size in the browser would mix
  * the two layouts. */
 export function useIsMobile(): boolean {
-  return useMediaQuery("(max-width: 39.99rem)")
+  return useMediaQuery("(max-width: 37.49rem)")
 }

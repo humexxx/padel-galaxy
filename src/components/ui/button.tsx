@@ -29,10 +29,10 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-12 gap-2 px-6 has-[>svg:first-child]:pl-4 has-[>svg:last-child]:pr-4 sm:h-10 pointer-coarse:h-12",
-        sm: "h-10 gap-1.5 px-4 has-[>svg:first-child]:pl-3 has-[>svg:last-child]:pr-3 sm:h-9 [&_svg:not([class*='size-'])]:size-[1.125rem]",
+        sm: "h-10 gap-2 px-4 has-[>svg:first-child]:pl-3 has-[>svg:last-child]:pr-3 [&_svg:not([class*='size-'])]:size-[1.125rem]",
         lg: "min-h-14 gap-2 px-8 py-1 text-base whitespace-normal has-[>svg:first-child]:pl-6 has-[>svg:last-child]:pr-6 sm:min-h-12",
         icon: "size-12 sm:size-10 pointer-coarse:size-12 [&_svg:not([class*='size-'])]:size-6",
-        "icon-sm": "size-10 sm:size-9 [&_svg:not([class*='size-'])]:size-5",
+        "icon-sm": "size-10 [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {

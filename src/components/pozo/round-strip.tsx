@@ -57,10 +57,10 @@ export function RoundStrip({ total, current, viewed, finalIndex, onSelect }: Pro
             className={cn(
               "state-layer relative flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-medium tabular-nums transition-colors outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:text-muted-foreground/50",
               round === viewed
-                ? "bg-primary text-primary-foreground"
+                ? "bg-secondary text-secondary-foreground"
                 : round === current
                   ? "border-2 border-primary text-primary"
-                  : round < current && "bg-muted text-foreground",
+                  : round < current && "bg-card text-foreground",
             )}
           >
             {isFinal ? <TrophyIcon className="size-5" /> : round + 1}

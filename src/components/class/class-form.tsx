@@ -305,7 +305,7 @@ export function ClassForm({ open, onOpenChange, editing, classes, onSaved }: Pro
         onSubmit={handleSubmit}
         className="grid grid-cols-1 gap-6 pb-2 md:grid-cols-2 md:grid-rows-[auto_1fr] md:items-start"
       >
-        <div className="space-y-6">
+        <div className="space-y-8">
           <Section title="Alumnos">
             <ChoiceButtons
               label="Cantidad de alumnos"
@@ -434,7 +434,7 @@ function Section({
   return (
     <section ref={ref} aria-labelledby={id} className={cn("space-y-2", className)}>
       <div className="flex min-h-6 items-center justify-between px-4 text-sm text-muted-foreground">
-        <h3 id={id} className="font-medium">
+        <h3 id={id} className="text-base leading-6 font-medium text-foreground">
           {title}
         </h3>
         {trailing}
@@ -447,7 +447,7 @@ function Section({
 function Problem({ problem }: { problem?: DraftProblem }) {
   if (!problem) return null
   return (
-    <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
+    <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
       <ErrorIcon className="size-4 shrink-0" />
       {problem.message}
     </p>

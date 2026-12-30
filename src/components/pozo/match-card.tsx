@@ -298,13 +298,13 @@ function MatchFrame({
       data-match={match.id}
       aria-labelledby={id}
       className={cn(
-        "@container rounded-[20px] bg-card px-4 pt-3 pb-3 text-card-foreground transition-shadow duration-200",
+        "@container rounded-[20px] bg-card px-4 py-3 text-card-foreground transition-shadow duration-200",
         active && "shadow-elevation-2",
       )}
       {...props}
     >
       <header className="flex h-6 items-center justify-between gap-2">
-        <h3 id={id} className="truncate text-sm font-medium text-muted-foreground">
+        <h3 id={id} className="truncate text-sm font-medium">
           {title ?? `Cancha ${match.court}`}
         </h3>
         {badge}
@@ -313,7 +313,7 @@ function MatchFrame({
         const pair = side === "A" ? match.teamA : match.teamB
         const names = [pair.playerA, pair.playerB].map((p) => playerById.get(p)?.name ?? "—")
         return (
-          <div key={side} className="flex items-center gap-3 py-1.5 @max-[9rem]:flex-wrap">
+          <div key={side} className="flex items-center gap-3 py-1 @max-[9rem]:flex-wrap">
             <span className="flex shrink-0 -space-x-2 @max-[15rem]:hidden">
               {names.map((name, i) => (
                 <Monogram key={i} name={name} className="size-8 text-sm ring-2 ring-card" />

@@ -57,14 +57,14 @@ export function AdvancedOptions({ form }: { form: PozoFormState }) {
   }, [open])
 
   return (
-    <div ref={rootRef} className="scroll-my-4 space-y-6">
+    <div ref={rootRef} className="scroll-my-4 space-y-8">
       <h2 className="flex rounded-[20px] bg-card text-card-foreground">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
-          className="flex min-w-0 flex-1 items-center gap-4 rounded-[inherit] px-4 py-3 text-left transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-foreground/10"
+          className="flex min-h-18 min-w-0 flex-1 items-center gap-4 rounded-[inherit] px-4 py-3 text-left transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-foreground/10"
         >
           <TuneIcon className="shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">
@@ -85,7 +85,7 @@ export function AdvancedOptions({ form }: { form: PozoFormState }) {
       {open && (
         <div
           id={id}
-          className="animate-in space-y-6 duration-200 fade-in-0 slide-in-from-top-2 motion-reduce:animate-none"
+          className="animate-in space-y-8 duration-200 fade-in-0 slide-in-from-top-2 motion-reduce:animate-none"
         >
           <ListSection
             title={

@@ -40,15 +40,15 @@ export const Agenda = React.memo(function Agenda({
       <div
         key={group.key}
         data-day={group.key}
-        className="scroll-mt-(--agenda-inset) pb-5 last:pb-0"
+        className="scroll-mt-(--agenda-inset) pb-6 last:pb-0"
       >
         {newMonth && (
           <h2
             className={cn(
               "truncate",
-              !monthAbove && "pt-2.5 pb-3.5 text-[1.375rem] leading-7",
+              !monthAbove && "pt-2 pb-4 text-[1.375rem] leading-7",
               monthAbove && i === 0 && "sr-only",
-              monthAbove && i > 0 && "pb-3 text-sm font-medium text-muted-foreground",
+              monthAbove && i > 0 && "pb-3 text-base leading-6 font-medium",
             )}
           >
             {monthTitle(group.key, today)}
@@ -114,14 +114,14 @@ function DayHeading({ day, isToday }: { day: string; isToday: boolean }) {
 /** The shape of the first days while they load. */
 export function AgendaSkeleton({ monthAbove }: { monthAbove?: boolean }) {
   return (
-    <div role="status" aria-busy="true" aria-label="Cargando" className="space-y-5">
+    <div role="status" aria-busy="true" aria-label="Cargando" className="space-y-6">
       {!monthAbove && <Skeleton className="my-3 h-6 w-28 rounded-full" />}
       {[2, 1, 2].map((events, day) => (
         <div key={day} className="flex gap-3">
           <Skeleton className="mx-1 mt-4 size-10 shrink-0 rounded-full" />
           <div className="flex flex-1 flex-col gap-2">
             {Array.from({ length: events }, (_, i) => (
-              <Skeleton key={i} className="h-17 rounded-2xl" />
+              <Skeleton key={i} className="h-18 rounded-2xl" />
             ))}
           </div>
         </div>

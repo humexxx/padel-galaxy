@@ -112,7 +112,7 @@ export function GroupStandings({
   const rows = folds && !expanded ? standings.slice(0, FOLDED_ROWS) : standings
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <Tabs value={metric} onValueChange={(next: StandingsSort) => onMetricChange(next)}>
         <TabsList variant="connected" aria-label="Ordenar por" className="sm:max-w-sm">
           {METRICS.map((m) => (
@@ -135,9 +135,10 @@ export function GroupStandings({
                   key={column.label}
                   title={column.title}
                   className={cn(
-                    "px-1.5 text-right @lg:px-2.5",
+                    "px-1 text-right @lg:px-3",
                     extra && "hidden @lg:table-cell",
                     column === POZOS && "@max-[19rem]:hidden",
+                    column === DIFF && "@max-[13rem]:hidden",
                     i === columns.length - 1 && "pr-4 font-semibold text-foreground @lg:pr-4",
                   )}
                 >
@@ -190,9 +191,10 @@ export function GroupStandings({
                       <TableCell
                         key={column.label}
                         className={cn(
-                          "px-1.5 text-right text-muted-foreground tabular-nums @lg:px-2.5",
+                          "px-1 text-right text-muted-foreground tabular-nums @lg:px-3",
                           extra && "hidden @lg:table-cell",
                           column === POZOS && "@max-[19rem]:hidden",
+                          column === DIFF && "@max-[13rem]:hidden",
                           column === DIFF && value > 0 && "text-success",
                           column === DIFF && value < 0 && "text-destructive",
                           col === columns.length - 1 &&

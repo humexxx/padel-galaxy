@@ -39,7 +39,7 @@ function LoadingPozo() {
           <span className="my-0.5 block h-3 w-40 animate-pulse rounded-full bg-muted sm:my-1" />
         }
       />
-      <div className="animate-in space-y-6 delay-200 duration-200 fill-mode-both fade-in-0">
+      <div className="animate-in space-y-8 delay-200 duration-200 fill-mode-both fade-in-0">
         <div className="flex h-44 flex-col justify-between rounded-[28px] bg-card p-6 sm:h-52">
           <Skeleton className="h-4 w-28 rounded-full" />
           <Skeleton className="h-12 w-44 rounded-2xl" />

@@ -97,7 +97,7 @@ export function StandingsTable({
   const started = standings.some((s) => s.matchesPlayed > 0)
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <Tabs value={sort} onValueChange={(v) => setSort(v as StandingsSort)}>
         <TabsList variant="connected" aria-label="Ordenar por" className="sm:max-w-sm">
           {SORTS.map((s) => (
@@ -120,9 +120,10 @@ export function StandingsTable({
                   key={c.label}
                   title={c.title}
                   className={cn(
-                    "px-1.5 text-right @md:px-3",
+                    "px-1 text-right @md:px-3",
                     c.extra && "hidden @md:table-cell",
                     c.spare && "@max-[19rem]:hidden",
+                    c === DIFF && "@max-[13rem]:hidden",
                     i === columns.length - 1 && "pr-4 font-semibold text-foreground",
                   )}
                 >
@@ -157,9 +158,10 @@ export function StandingsTable({
                     <TableCell
                       key={c.label}
                       className={cn(
-                        "px-1.5 text-right text-muted-foreground tabular-nums @md:px-3",
+                        "px-1 text-right text-muted-foreground tabular-nums @md:px-3",
                         c.extra && "hidden @md:table-cell",
                         c.spare && "@max-[19rem]:hidden",
+                        c === DIFF && "@max-[13rem]:hidden",
                         c === DIFF && value > 0 && "text-success",
                         c === DIFF && value < 0 && "text-destructive",
                         col === columns.length - 1 && "pr-4 text-base font-semibold text-foreground",

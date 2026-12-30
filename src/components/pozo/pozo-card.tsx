@@ -18,7 +18,8 @@ const HOUR = 3_600_000
 
 /**
  * A pozo with its clock running, readable from the other side of the court.
- * It ticks on its own, and wears the colours of the clock inside the pozo.
+ * It ticks on its own. The card is plain and only its state has colour, so that
+ * the one whose time is up stands out among the rest.
  */
 export function PozoCard({ pozo, canEdit }: Props) {
   const now = useNow(1000)
@@ -31,25 +32,23 @@ export function PozoCard({ pozo, canEdit }: Props) {
   return (
     <article
       className={cn(
-        "@container relative flex h-full flex-col rounded-[28px] p-5 transition-colors duration-500",
+        "@container relative flex h-full flex-col rounded-[20px] p-4 transition-colors duration-500",
         timeUp
           ? "bg-destructive-container text-destructive-container-foreground"
-          : clock.warmup
-            ? "bg-warning-container text-warning-container-foreground"
-            : "bg-success-container text-success-container-foreground",
+          : "bg-card text-card-foreground",
       )}
     >
       <div className="flex-1">
         <h3 className="line-clamp-2 text-[1.375rem] leading-7 wrap-break-word">
           <Link
             to={`/pozos/${pozo.id}`}
-            className="outline-none after:absolute after:inset-0 after:rounded-[28px] after:transition-colors hover:after:bg-current/6 focus-visible:after:ring-2 focus-visible:after:ring-ring active:after:bg-current/12"
+            className="outline-none after:absolute after:inset-0 after:rounded-[20px] after:transition-colors hover:after:bg-current/6 focus-visible:after:ring-2 focus-visible:after:ring-ring active:after:bg-current/12"
           >
             {pozo.name}
           </Link>
         </h3>
-        <p aria-live="polite" className="mt-0.5 text-sm">
-          {clock.label} ·{" "}
+        <p aria-live="polite" className={cn("text-sm", !timeUp && "text-muted-foreground")}>
+          <span className={cn(clock.warmup && !timeUp && "font-medium text-warning")}>{clock.label}</span> ·{" "}
           {timeUp ? "Tiempo terminado" : `${courts} ${courts === 1 ? "cancha" : "canchas"}`}
         </p>
       </div>
@@ -67,7 +66,11 @@ export function PozoCard({ pozo, canEdit }: Props) {
         >
           {formatDuration(remaining)}
         </p>
-        <p className="relative mb-1 ml-auto text-right text-sm font-medium text-balance">
+        <p className={cn(
+            "relative mb-1 ml-auto text-right text-sm font-medium text-balance",
+            !timeUp && (pending.ready ? "text-success" : "text-muted-foreground"),
+          )}
+        >
           {/* Out of the flow, so that the card doesn't grow when a round fills up. */}
           {pending.ready && (
             <CheckCircleIcon filled className="absolute right-0 bottom-full mb-0.5" />
@@ -79,7 +82,7 @@ export function PozoCard({ pozo, canEdit }: Props) {
         <Progress
           aria-hidden
           value={Math.min(100, Math.max(0, 100 - (remaining / clock.durationMs) * 100))}
-          className="mt-4"
+          className={cn("mt-4", !timeUp && (clock.warmup ? "text-warning" : "text-success"))}
         />
       )}
     </article>

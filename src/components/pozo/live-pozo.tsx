@@ -210,9 +210,9 @@ export function LivePozo({ pozo, canEdit, onUpdate, onChangeGroup, onFinish }: P
   const roundLabel = round === finalIndex ? "Ronda final" : `Ronda ${round + 1}`
 
   const rounds = (
-    <div ref={roundsRef} className="space-y-3">
+    <div ref={roundsRef} className="space-y-4">
       {warmup ? (
-        <h2 className="px-4 text-sm font-medium text-muted-foreground">Primera ronda</h2>
+        <h2 className="px-4 text-base leading-6 font-medium">Primera ronda</h2>
       ) : (
         <>
           <h2 className="sr-only">{roundLabel}</h2>
@@ -229,7 +229,7 @@ export function LivePozo({ pozo, canEdit, onUpdate, onChangeGroup, onFinish }: P
       )}
       <div
         data-resting={!scoresRest.over || undefined}
-        className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-2 sm:gap-3"
+        className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-2 sm:gap-4"
       >
         {matches.map((m) => {
           const title = round === finalIndex ? finalCourtLabel(pozo, m.court) : undefined

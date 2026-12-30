@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
  *
  * Defaults:
  * - `max-w-5xl` — comfortable for tables, charts, and 2-col forms.
- * - `space-y-6` — standard vertical gap between cards/sections.
+ * - `space-y-8` — the gap between sections. Inside one, 16 or 8.
  * - Responsive gutters. The room at the bottom belongs to the app shell,
  *   which knows what bars are there.
  *
@@ -22,7 +22,7 @@ export function PageContainer({
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-5xl space-y-6 px-4 pt-2 sm:px-6 sm:pt-4",
+        "mx-auto w-full max-w-5xl space-y-8 px-4 pt-2 sm:px-6 sm:pt-4",
         className,
       )}
       {...props}

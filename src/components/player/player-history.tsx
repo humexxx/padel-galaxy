@@ -63,7 +63,7 @@ const TABS = "lg:w-[25rem] lg:shrink-0"
 // The row's own padding is there for the fingers, it isn't meant as space.
 const CHIPS = "-mb-2 lg:mb-0 lg:py-1"
 const PANES =
-  "space-y-6 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6 lg:space-y-0"
+  "space-y-8 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6 lg:space-y-0"
 
 type Props = {
   relation: Relation
@@ -216,7 +216,7 @@ export function PlayerHistorySkeleton() {
       <div className={PANES}>
         <div aria-hidden className="space-y-4">
           <div className="space-y-2">
-            <Skeleton className="h-[5.125rem] rounded-[20px] bg-card" />
+            <Skeleton className="h-20 rounded-[20px] bg-card" />
             <Skeleton className="ml-4 h-4 w-44" />
           </div>
           {/* The chart is taller where it has the width for it. */}

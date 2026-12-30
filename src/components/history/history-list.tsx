@@ -37,7 +37,7 @@ export function HistoryList({ entries, query, now, showGroup, viewerId, listKey 
   const menuSpace = entries.some(({ pozo }) => canDelete(pozo))
 
   return (
-    <div className="@container space-y-6">
+    <div className="@container space-y-8">
       {months.map((month) => (
         <ListSection key={month.key} title={month.title}>
           <List>

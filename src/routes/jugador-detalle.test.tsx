@@ -176,7 +176,7 @@ describe("/jugadores/:id, who is it", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
 
     await user.click(screen.getByRole("button", { name: "Más opciones" }))
-    await user.click(await screen.findByRole("menuitem", { name: "Fusionar duplicado" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Unir con otro jugador" }))
     expect(await screen.findByRole("dialog", { name: "¿Cuál es el duplicado?" })).toBeVisible()
   })
 

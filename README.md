@@ -11,6 +11,7 @@ App web para organizar pozos de pádel y llevar la agenda de clases. Se usa desd
 - **Ronda final opcional**: por parejas, 1.º contra 2.º por el título, 3.º contra 4.º, y así. En americano, los cuatro primeros juegan juntos, después los cuatro siguientes.
 - **Pozo en vivo**: calentamiento, reloj por ronda con alarma y carga de resultados desde varios teléfonos a la vez.
 - **Podio y tabla** al terminar, ordenada por games, partidos ganados o puntos.
+- **Unir jugadores**: si alguien quedó dos veces, o se registró con dos emails, sus pozos pasan a un solo jugador y a la cuenta que se elija. Está en el menú ⋮ de su ficha.
 - **Grupos**: juntan varios pozos, con tabla acumulada y gráfico de evolución.
 - **Jugadores**: lista, ficha con estadísticas e invitación por email para vincular la cuenta.
 - **Clases**: agenda del profe, de 1 a 4 alumnos, con clases sueltas o packs de 3 y 5, y exportación al calendario del teléfono (`.ics`).

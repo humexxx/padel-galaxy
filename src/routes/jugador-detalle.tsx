@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Link, useLocation, useParams } from "react-router"
+import { Link, Navigate, useLocation, useParams } from "react-router"
 
 import { MergeIcon, MoreVertIcon, PersonIcon } from "@/components/icons"
 import { useListSearch } from "@/components/history/use-list-search"
@@ -95,6 +95,11 @@ export function JugadorDetallePage() {
     )
   }
 
+  // An old link to someone who is now another player.
+  if (player?.mergedInto) {
+    return <Navigate to={`/jugadores/${player.mergedInto}`} state={location.state} replace />
+  }
+
   if (!player) {
     return (
       <PageContainer>
@@ -110,7 +115,7 @@ export function JugadorDetallePage() {
             </Button>
           }
         >
-          Puede que lo hayan fusionado con otro porque estaba duplicado.
+          Puede que lo hayan unido con otro porque estaba duplicado.
         </EmptyState>
       </PageContainer>
     )
@@ -137,7 +142,7 @@ export function JugadorDetallePage() {
                 <DropdownMenuContent align="end" className="w-60">
                   <DropdownMenuItem onClick={() => setMerging(true)}>
                     <MergeIcon />
-                    Fusionar duplicado
+                    Unir con otro jugador
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

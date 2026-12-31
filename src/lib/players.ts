@@ -35,9 +35,25 @@ export type PlayerRecord = {
   invitedEmail: string | null
   /** Millis since epoch when the invite was sent (null = no invite). */
   invitedAt: number | null
+  /**
+   * On the record of an account that was closed by joining it to another one
+   * of the same person: the player that took its pozos. It isn't a player any
+   * more, only what tells whoever signs in with that account where to go.
+   */
+  mergedInto?: string
+  /** The account to go on with, with most of it hidden. */
+  mergedEmail?: string | null
   createdAt: number
   updatedAt: number
 }
+
+const withoutMerged =
+  (onData: OnList<PlayerRecord>): OnList<PlayerRecord> =>
+  (list, known) =>
+    onData(
+      list.filter((p) => !p.mergedInto),
+      known,
+    )
 
 function playerDoc(id: string) {
   return doc(db, COLLECTION, id)
@@ -62,7 +78,7 @@ export function subscribeUserPlayers(
     where("ownerId", "==", ownerId),
     orderBy("nameLower", "asc"),
   )
-  return subscribeList(q, (d) => d.data() as PlayerRecord, onData, onError)
+  return subscribeList(q, (d) => d.data() as PlayerRecord, withoutMerged(onData), onError)
 }
 
 /**
@@ -91,8 +107,8 @@ export async function findPlayerByLinkedUid(
 ): Promise<PlayerRecord | null> {
   const q = query(collection(db, COLLECTION), where("linkedUid", "==", uid))
   const snap = await getDocs(q)
-  if (snap.empty) return null
-  return snap.docs[0].data() as PlayerRecord
+  const linked = snap.docs.map((d) => d.data() as PlayerRecord)
+  return linked.find((p) => !p.mergedInto) ?? linked[0] ?? null
 }
 
 export function subscribeMyPlayer(
@@ -117,7 +133,9 @@ export function pickMyPlayer(
   linked: PlayerRecord[],
   uid: string,
 ): PlayerRecord | null {
-  return linked.find((p) => p.ownerId !== uid) ?? linked[0] ?? null
+  // Invited again after being joined to another one, an account is in use.
+  const current = linked.filter((p) => !p.mergedInto)
+  return current.find((p) => p.ownerId !== uid) ?? current[0] ?? linked[0] ?? null
 }
 
 /**
@@ -132,7 +150,7 @@ export function subscribeAllPlayers(
   onError?: (err: Error) => void,
 ): Unsubscribe {
   const q = query(collection(db, COLLECTION), orderBy("nameLower", "asc"))
-  return subscribeList(q, (d) => d.data() as PlayerRecord, onData, onError)
+  return subscribeList(q, (d) => d.data() as PlayerRecord, withoutMerged(onData), onError)
 }
 
 type CreatePlayerInput = {

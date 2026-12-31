@@ -85,6 +85,9 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
   return (
     <CommandPrimitive.Item
       data-slot="command-item"
+      // With a mouse, a bottom sheet would take the press for a drag, and the
+      // click with it.
+      data-base-ui-swipe-ignore=""
       // The highlight follows the arrow keys. Under a finger, the first row
       // would look like it's already chosen.
       className={cn(

@@ -21,7 +21,7 @@ const PROJECT_ID = process.env.GCLOUD_PROJECT ?? "padel-galaxy-e2e"
 
 export type SeededUser = {
   /** Stable test-side identifier (key in E2E_USERS below). */
-  key: "organizer" | "admin" | "player"
+  key: "organizer" | "admin" | "player" | "twin" | "twinOld"
   email: string
   password: string
   displayName: string
@@ -77,6 +77,23 @@ export const E2E_USERS: Record<SeededUser["key"], SeededUser> = {
     email: "player@padel.test",
     password: "padel-player-123",
     displayName: "E2E Player",
+    role: "player",
+    claims: {},
+  },
+  // One person who signed up twice, for the account-joining spec.
+  twin: {
+    key: "twin",
+    email: "gemela@padel.test",
+    password: "padel-twin-123",
+    displayName: "Gemela Nueva",
+    role: "player",
+    claims: {},
+  },
+  twinOld: {
+    key: "twinOld",
+    email: "vieja@padel.test",
+    password: "padel-twin-123",
+    displayName: "Gemela Vieja",
     role: "player",
     claims: {},
   },
@@ -189,8 +206,8 @@ async function finalizeAuthAccount(
 }
 
 /**
- * Encodes a JS value into Firestore REST `Value` shape. Only handles the
- * primitives we actually seed (strings + ints) — extend if needed.
+ * Encodes a JS value into Firestore REST `Value` shape. Only handles what
+ * we actually seed — extend if needed.
  */
 function toFirestoreValue(value: unknown): Record<string, unknown> {
   if (typeof value === "string") return { stringValue: value }
@@ -199,6 +216,10 @@ function toFirestoreValue(value: unknown): Record<string, unknown> {
   }
   if (typeof value === "boolean") return { booleanValue: value }
   if (value === null) return { nullValue: null }
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(toFirestoreValue) } }
+  if (typeof value === "object") {
+    return { mapValue: { fields: toFirestoreFields(value as Record<string, unknown>) } }
+  }
   throw new Error(`toFirestoreValue: unsupported type ${typeof value}`)
 }
 
@@ -280,6 +301,49 @@ async function seedLinkedPlayer(
   })
 }
 
+/** Each of the twin's accounts has its player, and the old one a pozo. */
+async function seedTwins({ organizer, twin, twinOld }: typeof E2E_USERS): Promise<void> {
+  const players = [twin, twinOld].map((user) => ({
+    id: `e2e-${user.key}`,
+    ownerId: organizer.uid,
+    name: user.displayName,
+    nameLower: user.displayName.toLowerCase(),
+    linkedUid: user.uid,
+    invitedEmail: user.email,
+    invitedAt: null,
+    createdAt: 0,
+    updatedAt: 0,
+  }))
+  await Promise.all(players.map((p) => seedDoc(`players/${p.id}`, p)))
+  await seedDoc("pozos/e2e-twin-pozo", {
+    id: "e2e-twin-pozo",
+    ownerId: organizer.uid,
+    name: "Pozo de la gemela",
+    createdAt: Date.now(),
+    status: "draft",
+    config: {
+      courts: 1,
+      matchesPerPlayer: 3,
+      totalDurationMin: 90,
+      warmupMin: 5,
+      algorithm: "balanced",
+      allowRepeatPairs: false,
+    },
+    players: [
+      { id: "e2e-twinOld", name: twinOld.displayName },
+      ...["Ana", "Beto", "Caro"].map((name) => ({ id: `e2e-${name}`, name })),
+    ],
+    linkedUids: [twinOld.uid],
+    matches: [],
+    currentRound: 0,
+    totalRounds: 3,
+    startedAt: null,
+    warmupEndsAt: null,
+    endsAt: null,
+    finishedAt: null,
+  })
+}
+
 export default async function globalSetup() {
   console.log(
     `[e2e] seeding ${Object.keys(E2E_USERS).length} users in ${AUTH_EMULATOR_HOST}…`,
@@ -290,6 +354,7 @@ export default async function globalSetup() {
   // owned by the organizer. This makes the player's "Mi perfil" nav item
   // resolve to a real /jugadores/:id page in the player-flow specs.
   await seedLinkedPlayer(E2E_USERS.organizer, E2E_USERS.player)
+  await seedTwins(E2E_USERS)
   console.log(
     `[e2e] seed OK (${Object.values(E2E_USERS)
       .map((u) => `${u.key}=${u.uid?.slice(0, 6)}`)

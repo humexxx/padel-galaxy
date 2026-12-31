@@ -41,3 +41,9 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;")
 }
+
+/** Enough for its owner to recognise it, and not for anyone else. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf("@")
+  return at < 1 ? email : `${email[0]}•••${email.slice(at)}`
+}

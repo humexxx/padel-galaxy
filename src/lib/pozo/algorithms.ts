@@ -1,12 +1,11 @@
 import { finalRoundIndex, teamsOf } from "./format"
 import { hashString, seededRandom } from "./hash"
+import { dealCourts, planRounds, type Four } from "./planner"
 import { computePozoStandings, sortStandings } from "./standings"
 import type { Match, Pair, PairingAlgorithm, Player, Pozo } from "./types"
 
-const PARTNER_REPEAT_PENALTY = 1000
-const PARTNER_REPEAT_SOFT = 4
 const OPPONENT_REPEAT_PENALTY = 10
-const SKILL_GAP_WEIGHT = 5
+const SKILL_GAP_WEIGHT = 1
 const FOURSOME_REPEAT_PENALTY = 500
 const FORCED_REMATCH_WEIGHT = 25
 // Resting twice in a row. When fewer sit out than play there's always a
@@ -22,7 +21,6 @@ const REST_STREAK_PENALTY_CROWDED = 15
 // right after "Siguiente ronda".
 const SEARCH_NODE_BUDGET = 4000
 const ROUND_NODE_BUDGET = 25_000
-const CANONICAL_SHORTLIST = 8
 
 type Budget = { nodes: number }
 
@@ -33,10 +31,6 @@ type Combination = {
 
 function pairKey(pair: Pair): string {
   return [pair.playerA, pair.playerB].sort().join("|")
-}
-
-function pairKeyIds(a: string, b: string): string {
-  return [a, b].sort().join("|")
 }
 
 function matchupKey(a: string, b: string): string {
@@ -178,91 +172,6 @@ function circleRounds(ids: string[]): [string, string][][] {
   return rounds
 }
 
-/**
- * Backtracking: find a perfect pairing of `pool` honoring history & algorithm.
- * Uses ranked candidates (by combined penalty) to prefer good pairings.
- */
-function findPairing(
-  pool: Player[],
-  history: History,
-  algorithm: PairingAlgorithm,
-  allowRepeatPairs: boolean,
-  budget: Budget,
-): Pair[] | null {
-  if (pool.length % 2 !== 0) return null
-  const used = new Set<string>()
-  const result: Pair[] = []
-  let nodes = 0
-
-  function candidateScore(a: string, b: string): number {
-    const repeats = history.partnerCount.get(pairKeyIds(a, b)) ?? 0
-    let s = allowRepeatPairs ? repeats * PARTNER_REPEAT_SOFT : repeats * PARTNER_REPEAT_PENALTY
-    if (algorithm === "snake") {
-      // Prefer "strong + weak" pairs (maximize strength differential)
-      const diff = Math.abs(strengthOf(a, history) - strengthOf(b, history))
-      s -= diff * 2
-    } else if (algorithm === "balanced") {
-      // Prefer similar-strength pairs (we'll balance teams later by grouping)
-      const diff = Math.abs(strengthOf(a, history) - strengthOf(b, history))
-      s += diff * 0.5
-    }
-    return s
-  }
-
-  function pickNext(): Player | null {
-    for (const p of pool) if (!used.has(p.id)) return p
-    return null
-  }
-
-  function backtrack(): boolean {
-    const next = pickNext()
-    if (!next) return true
-    // Out of budget: give up and let the caller fall back to the greedy
-    // pairing instead of exhausting an exponential search.
-    if (++nodes > SEARCH_NODE_BUDGET) return false
-    budget.nodes++
-    used.add(next.id)
-    const candidates = pool
-      .filter((p) => !used.has(p.id))
-      .map((p) => ({ p, score: candidateScore(next.id, p.id) }))
-      .sort((a, b) => a.score - b.score)
-
-    for (const { p } of candidates) {
-      const repeats = history.partnerCount.get(pairKeyIds(next.id, p.id)) ?? 0
-      if (!allowRepeatPairs && repeats > 0) continue
-      used.add(p.id)
-      result.push({ playerA: next.id, playerB: p.id })
-      if (backtrack()) return true
-      result.pop()
-      used.delete(p.id)
-    }
-    used.delete(next.id)
-    return false
-  }
-
-  return backtrack() ? result : null
-}
-
-/**
- * Fallback when no zero-repeat pairing exists: minimize total repeats greedily.
- */
-function findPairingMinRepeats(pool: Player[], history: History): Pair[] {
-  const result: Pair[] = []
-  const used = new Set<string>()
-  while (used.size < pool.length) {
-    const remaining = pool.filter((p) => !used.has(p.id))
-    if (remaining.length < 2) break
-    const [first, ...rest] = remaining
-    const partner = rest
-      .map((p) => ({ p, r: history.partnerCount.get(pairKeyIds(first.id, p.id)) ?? 0 }))
-      .sort((a, b) => a.r - b.r)[0].p
-    result.push({ playerA: first.id, playerB: partner.id })
-    used.add(first.id)
-    used.add(partner.id)
-  }
-  return result
-}
-
 function pairStrength(p: Pair, history: History): number {
   return strengthOf(p.playerA, history) + strengthOf(p.playerB, history)
 }
@@ -372,106 +281,11 @@ function restStreakCost<T>(units: T[], playing: T[], history: History, idOf: (u:
   return cost
 }
 
-/**
- * Plan a single round from scratch: pair the pool (honoring no-repeat if
- * requested) and group the pairs into matches, keeping the best of several
- * shuffled attempts.
- */
-function planRound(
-  players: Player[],
-  slots: number,
-  history: History,
-  algorithm: PairingAlgorithm,
-  allowRepeatPairs: boolean,
-): Combination[] {
-  const attempts = algorithm === "random" ? 24 : 60
-  const budget: Budget = { nodes: 0 }
-  let bestRound: Combination[] | null = null
-  let bestScore = Infinity
-
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    if (bestRound && budget.nodes > ROUND_NODE_BUDGET) break
-    const pool = pickForRound(players, slots, history, (p) => p.id, attempt % 2 === 0)
-    const shuffled = shuffle(pool)
-    const pairs =
-      findPairing(shuffled, history, algorithm, allowRepeatPairs, budget) ??
-      findPairingMinRepeats(shuffled, history)
-    const { combos: matches } = groupPairsIntoMatches(pairs, history, algorithm, budget)
-
-    let score = restStreakCost(players, pool, history, (p) => p.id)
-    for (const m of matches) {
-      const repA = history.partnerCount.get(pairKey(m.teamA)) ?? 0
-      const repB = history.partnerCount.get(pairKey(m.teamB)) ?? 0
-      score += allowRepeatPairs
-        ? (repA + repB) * PARTNER_REPEAT_SOFT
-        : (repA + repB) * PARTNER_REPEAT_PENALTY
-      score += matchScore(m.teamA, m.teamB, history, algorithm)
-    }
-
-    if (score < bestScore) {
-      bestScore = score
-      bestRound = matches
-      if (score === 0) break
-    }
-  }
-
-  return bestRound ?? []
-}
-
-/**
- * Every player fills a court and no partner may repeat: walk a canonical
- * round-robin, where each pair of players partners exactly once over N-1
- * rounds. The algorithm picks WHICH of the rounds not yet played comes
- * next — random for "random", strong-with-weak partners for "snake",
- * similar partners and level matches for "balanced" — so the choice
- * matters without ever costing a repeat. Past N-1 rounds it starts the
- * cycle again, least-played rounds first.
- */
-function planCanonicalRound(
-  players: Player[],
-  history: History,
-  algorithm: PairingAlgorithm,
-): Combination[] {
-  const budget: Budget = { nodes: 0 }
-  // Rank the candidate rounds on what's cheap to know (partners already
-  // used, the partner strength gaps the algorithm cares about) and only
-  // group the most promising into matches: with 8 courts there are up to
-  // 31 candidates and grouping each one was most of a round's cost.
-  const candidates = shuffle(circleRounds(players.map((p) => p.id))).map((round) => {
-    const pairs: Pair[] = round.map(([a, b]) => ({ playerA: a, playerB: b }))
-    let used = 0
-    let partnerScore = 0
-    for (const p of pairs) {
-      used += history.partnerCount.get(pairKey(p)) ?? 0
-      const gap = Math.abs(strengthOf(p.playerA, history) - strengthOf(p.playerB, history))
-      if (algorithm === "snake") partnerScore -= gap * 2
-      else if (algorithm === "balanced") partnerScore += gap * 0.5
-    }
-    return { pairs, used, partnerScore }
-  })
-  const leastUsed = Math.min(...candidates.map((c) => c.used))
-  const shortlist = candidates
-    .filter((c) => c.used === leastUsed)
-    .sort((a, b) => a.partnerScore - b.partnerScore)
-    .slice(0, CANONICAL_SHORTLIST)
-
-  let best: Combination[] = []
-  let bestScore = Infinity
-  for (const { pairs, partnerScore } of shortlist) {
-    const { combos, score } = groupPairsIntoMatches(pairs, history, algorithm, budget)
-    if (score + partnerScore < bestScore) {
-      best = combos
-      bestScore = score + partnerScore
-    }
-  }
-  return best
-}
-
 const BYE = "__descanso__"
 
-function lexLess(a: number[], b: number[]): boolean {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]
-  return false
+function compareKeys(a: number[], b: number[]): number {
+  const at = a.findIndex((v, i) => v !== b[i])
+  return at < 0 ? 0 : a[at] - b[at]
 }
 
 /**
@@ -573,7 +387,7 @@ function planTeamsRotation(
   return { combos: best, score: bestScore }
 }
 
-function planTeamsRound(
+function planTeamsRounds(
   teams: Pair[],
   courts: number,
   matchesPerTeam: number,
@@ -582,7 +396,7 @@ function planTeamsRound(
   history: History,
   roundsLeft: number,
   algorithm: PairingAlgorithm,
-): Combination[] {
+): Combination[][] {
   const budget: Budget = { nodes: 0 }
   const slots = Math.min(courts * 2, teams.length - (teams.length % 2))
   if (slots < 2) return []
@@ -592,14 +406,13 @@ function planTeamsRound(
   if (teams.length > slots + 1) {
     const ctx: RotationContext = { teams, slots, mode, matchesPerTeam, players }
     const depth = teams.length <= LOOKAHEAD_MAX_TEAMS ? 1 : 0
-    return planTeamsRotation(ctx, matches, history, roundsLeft, depth, budget).combos
+    return [planTeamsRotation(ctx, matches, history, roundsLeft, depth, budget).combos]
   }
 
   const byId = new Map(teams.map((t) => [t.playerA, t]))
   const ids = teams.map((t) => t.playerA)
   if (ids.length % 2 !== 0) ids.push(BYE)
-  let best: Combination[] = []
-  let bestKey = [Infinity, Infinity, Infinity]
+  const options: { combos: Combination[]; key: number[] }[] = []
   for (const round of shuffle(circleRounds(ids))) {
     const combos: Combination[] = []
     let used = 0
@@ -617,13 +430,13 @@ function planTeamsRound(
       used += history.opponentCount.get(matchupKey(a, b)) ?? 0
       gap += Math.abs(strength(a) - strength(b))
     }
-    const key = [used, restCost, mode === "balanced" ? gap : 0]
-    if (lexLess(key, bestKey)) {
-      best = combos
-      bestKey = key
-    }
+    options.push({ combos, key: [used, restCost, mode === "balanced" ? gap : 0] })
   }
-  return best
+  // The next one, and then the ones it will have to be followed by.
+  return options
+    .sort((a, b) => compareKeys(a.key, b.key))
+    .slice(0, roundsLeft)
+    .map(({ combos }) => combos)
 }
 
 export function computeTotalRounds(
@@ -699,7 +512,7 @@ function stableStringify(value: unknown): string {
 
 // Bump whenever planning changes, so phones on different app versions
 // never mistake each other's rounds for their own.
-const PLANNER_VERSION = 1
+const PLANNER_VERSION = 2
 
 /**
  * What a round's plan depends on: the pozo, which round, the schedule it
@@ -745,31 +558,77 @@ export function generateRound(pozo: Pozo, roundIndex: number): Match[] {
   }
 }
 
-function planMatches(pozo: Pozo, roundIndex: number): Combination[] {
-  const history = buildHistory(pozo.matches, pozo.players)
-  const { courts, algorithm, allowRepeatPairs } = pozo.config
-  const teams = teamsOf(pozo)
+const fourOf = ({ teamA, teamB }: Combination): Four => [
+  teamA.playerA,
+  teamA.playerB,
+  teamB.playerA,
+  teamB.playerB,
+]
 
-  let combos: Combination[]
-  if (roundIndex === finalRoundIndex(pozo)) {
-    combos = planFinalRound(pozo)
-  } else if (teams) {
-    combos = planTeamsRound(
-      teams,
-      courts,
-      pozo.config.matchesPerPlayer,
-      pozo.players,
-      pozo.matches,
-      history,
-      (finalRoundIndex(pozo) ?? pozo.totalRounds) - roundIndex,
-      algorithm,
-    )
-  } else if (!allowRepeatPairs && pozo.players.length === courts * 4) {
-    combos = planCanonicalRound(pozo.players, history, algorithm)
-  } else {
-    const slots = Math.min(courts * 4, pozo.players.length - (pozo.players.length % 4))
-    if (slots < 4) return []
-    combos = planRound(pozo.players, slots, history, algorithm, allowRepeatPairs)
+const matchOf = ([a1, a2, b1, b2]: Four): Combination => ({
+  teamA: { playerA: a1, playerB: a2 },
+  teamB: { playerA: b1, playerB: b2 },
+})
+
+function planMatches(pozo: Pozo, roundIndex: number): Combination[] {
+  const final = finalRoundIndex(pozo)
+  // Its courts mean something: the title is played on the first one.
+  if (roundIndex === final) return planFinalRound(pozo)
+
+  const history = buildHistory(pozo.matches, pozo.players)
+  const { courts, algorithm, matchesPerPlayer } = pozo.config
+  const teams = teamsOf(pozo)
+  const roundsLeft = Math.max(1, (final ?? pozo.totalRounds) - roundIndex)
+  const rounds = teams
+    ? planTeamsRounds(
+        teams,
+        courts,
+        matchesPerPlayer,
+        pozo.players,
+        pozo.matches,
+        history,
+        roundsLeft,
+        algorithm,
+      ).map((round) => round.map(fourOf))
+    : planAmericano(pozo, history, roundsLeft)
+  if (rounds.length === 0) return []
+
+  const times = new Map<string, number[]>()
+  for (const m of pozo.matches) {
+    for (const id of fourOf(m)) {
+      const played = times.get(id) ?? Array<number>(courts).fill(0)
+      played[m.court - 1]++
+      times.set(id, played)
+    }
   }
-  return combos
+  return dealCourts(rounds, times, random).map((four) => matchOf(four as Four))
+}
+
+function planAmericano(pozo: Pozo, history: History, rounds: number): Four[][] {
+  const { courts, algorithm, allowRepeatPairs } = pozo.config
+  const ids = pozo.players.map((p) => p.id)
+  const played: Four[][] = Array.from({ length: history.lastRound + 1 }, () => [])
+  for (const m of pozo.matches) played[m.round].push(fourOf(m))
+  // In sixths of a win, to keep the costs whole.
+  const level = new Map(
+    ids.map((id) => [id, (history.wins.get(id) ?? 0) * 6 + (history.gamesDiff.get(id) ?? 0)]),
+  )
+  const sum = (a: string, b: string) => level.get(a)! + level.get(b)!
+  const gap = (a: string, b: string) => Math.abs(level.get(a)! - level.get(b)!)
+  return planRounds(
+    {
+      ids,
+      slots: Math.min(courts * 4, ids.length - (ids.length % 4)),
+      rounds,
+      played,
+      allowRepeatPairs,
+      levelCost: (a1, a2, b1, b2) => {
+        if (algorithm === "random") return 0
+        const partners = gap(a1, a2) + gap(b1, b2)
+        return Math.abs(sum(a1, a2) - sum(b1, b2)) * 2 + (algorithm === "balanced" ? partners : -partners)
+      },
+      random,
+    },
+    pozo.id,
+  )
 }

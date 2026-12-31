@@ -95,7 +95,7 @@ src/
 ├── contexts/              Sesión y rol
 ├── hooks/                 Datos en vivo de Firestore y estado de la interfaz
 └── lib/
-    ├── pozo/              Emparejamientos, tabla, creación y formato guardado
+    ├── pozo/              Emparejamientos y canchas, tabla, creación y formato guardado
     ├── storage.ts         Lectura y escritura de pozos
     └── classes.ts, players.ts, groups.ts, calendar.ts…
 public/                    Íconos, manifest y service worker
@@ -107,7 +107,7 @@ tests/rules/, e2e/         Pruebas de reglas y de punta a punta
 
 - **El documento no hace scroll.** Las barras son filas de una columna y solo se mueve `<main id="contenido">`. No las pases a `fixed` ni a `sticky` sobre el documento: en iOS quedaban en el medio de la pantalla. Ver [`app-shell.tsx`](src/components/shell/app-shell.tsx) y [`keyboard.ts`](src/lib/keyboard.ts).
 - **Los resultados se guardan de a uno**, en `scores.<matchId>`, para que dos teléfonos no se pisen. Todo cambio en `matches` tiene que pasar por `stampSchedule`, o las reglas lo rechazan. Ver [`codec.ts`](src/lib/pozo/codec.ts).
-- **Emparejamientos**: `balanced` cruza a los que vienen ganando entre sí, `random` sortea y `snake` junta al más fuerte con el más débil (solo en americano). Ver [`algorithms.ts`](src/lib/pozo/algorithms.ts).
+- **Emparejamientos**: `balanced` cruza a los que vienen ganando entre sí, `random` sortea y `snake` junta al más fuerte con el más débil (solo en americano). Antes que el nivel va no repetir: cada ronda se elige planeando todas las que faltan, para que se repitan lo menos posible compañeros, rivales y canchas. Ver [`planner.ts`](src/lib/pozo/planner.ts) y [`algorithms.ts`](src/lib/pozo/algorithms.ts).
 - **Cada clase es un documento.** Las de un pack comparten `packageId`, así cada una se mueve o se cancela sola.
 - **No es una app offline**: el service worker guarda la interfaz, no los datos.
 - Las dependencias se instalan con `npm`; CI usa `package-lock.json`.

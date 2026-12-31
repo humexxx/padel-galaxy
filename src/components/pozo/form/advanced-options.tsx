@@ -13,17 +13,17 @@ const ROTATING_PARTNERS: AlgorithmOption[] = [
   {
     value: "balanced",
     title: "Balanceado",
-    supporting: "Los que vienen ganando juegan entre sí, para nivelar",
+    supporting: "Sin repetir de más, los que vienen ganando juegan entre sí",
   },
   {
     value: "random",
     title: "Aleatorio",
-    supporting: "Siempre al azar, como en el pozo clásico",
+    supporting: "Al azar, repitiendo rivales lo menos posible",
   },
   {
     value: "snake",
     title: "Snake",
-    supporting: "El más fuerte juega con el más débil, para que los equipos queden parejos",
+    supporting: "Sin repetir de más, el más fuerte juega con el más débil",
   },
 ]
 

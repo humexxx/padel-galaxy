@@ -5,8 +5,8 @@ import { hashString, seededRandom } from "./hash"
  * Drawing a round without looking at the ones after it leaves the last rounds
  * with only repeats to choose from.
  *
- * It's a local search: from a random schedule, it swaps two players of a round
- * while that improves things. Every cost is an integer and the effort is
+ * It's a local search: from a schedule drawn round by round, it swaps players
+ * of a round while that improves things. Every cost is an integer and the effort is
  * counted in steps, never in time, so that two phones with the same results
  * reach the same schedule.
  */
@@ -28,16 +28,18 @@ export type PlanInput = {
   random: () => number
 }
 
-const PARTNER_AGAIN = 1_200
+const PARTNER_AGAIN = 4_000
 const PARTNER_AGAIN_ALLOWED = 60
 const RIVAL_AGAIN = 60
 const MEET_AGAIN = 60
 const MEET_AGAIN_NEXT_ROUND = 12
 const UNEVEN_MATCHES = 4_000
 const REST_AGAIN = 4_000
-// With half or more sitting out, never resting twice means two fixed halves
-// that never meet.
-const REST_AGAIN_CROWDED = 30
+// With half sitting out, never resting twice means two fixed halves that never
+// meet: it's cheaper, but a long wait isn't. With even more, waiting can't be
+// avoided, and making it shorter would split them into groups that don't mix.
+const REST_AGAIN_HALF = 200
+const REST_AGAIN_MOST = 30
 
 const STEPS_PER_SEAT = 900
 const MIN_STEPS = 40_000
@@ -94,7 +96,10 @@ function searchSchedule(input: PlanInput): Four[][] {
     const o = rivals[i * n + j]
     return again(p) * partnerAgain + again(o) * RIVAL_AGAIN + again(p + o) * MEET_AGAIN
   }
-  const restAgain = n - slots < slots ? REST_AGAIN : REST_AGAIN_CROWDED
+  const waitCost = (run: number) => {
+    if (n < slots * 2) return run * run * REST_AGAIN
+    return n <= slots * 2.5 ? run * run * run * REST_AGAIN_HALF : run * run * REST_AGAIN_MOST
+  }
   /** Even matches after every round, not only at the end: a pozo can be cut short. */
   const restCost = (i: number) => {
     let cost = 0
@@ -102,7 +107,7 @@ function searchSchedule(input: PlanInput): Four[][] {
     let run = restRunBefore[i]
     for (let r = 0; r < rounds; r++) {
       if (courtOf[(r + 1) * n + i] < 0) {
-        cost += run * run * restAgain
+        cost += waitCost(run)
         run++
       } else {
         run = 0
@@ -113,23 +118,12 @@ function searchSchedule(input: PlanInput): Four[][] {
     return cost
   }
 
-  const seats: Int32Array[] = []
-  const matches = matchesBefore.slice()
-  const runs = restRunBefore.slice()
-  for (let r = 0; r < rounds; r++) {
-    const draw = ids.map((_, i) => ({ i, key: random() }))
-    draw.sort((a, b) => matches[a.i] - matches[b.i] || runs[b.i] - runs[a.i] || a.key - b.key)
-    const playing = draw.slice(0, slots).sort((a, b) => a.key - b.key)
-    const row = Int32Array.from([...playing, ...draw.slice(slots)], ({ i }) => i)
-    seats.push(row)
+  const seats = firstDraft(input, { index, partners, rivals, matchesBefore, restRunBefore })
+  seats.forEach((row, r) =>
     row.forEach((i, at) => {
-      if (at < slots) {
-        matches[i]++
-        runs[i] = 0
-        courtOf[(r + 1) * n + i] = at >> 2
-      } else runs[i]++
-    })
-  }
+      if (at < slots) courtOf[(r + 1) * n + i] = at >> 2
+    }),
+  )
 
   /** Puts a match in the count (+1) or takes it out (-1), and says what it
    *  costs on top of everything else that's in. */
@@ -192,6 +186,9 @@ function searchSchedule(input: PlanInput): Four[][] {
     if (x === y || (y < slots && x >> 1 === y >> 1)) continue
     const [i, j] = [seats[r][x], seats[r][y]]
     const rests = y >= slots
+    // Half of the time two whole pairs trade places: once everyone has nearly
+    // run out of partners, any other change repeats one.
+    const pairs = !rests && x >> 2 !== y >> 2 && step % 2 === 0
     // Whoever gives up a match takes one back in another round. On its own,
     // the first half leaves the matches uneven and would never be accepted.
     let back = -1
@@ -204,6 +201,7 @@ function searchSchedule(input: PlanInput): Four[][] {
     }
     let more = rests ? -restCost(i) - restCost(j) : 0
     more += swap(r, x, y)
+    if (pairs) more += swap(r, x ^ 1, y ^ 1)
     const backX = back < 0 ? -1 : seats[back].indexOf(j)
     const backY = back < 0 ? -1 : seats[back].indexOf(i)
     if (back >= 0) more += swap(back, backX, backY)
@@ -222,6 +220,7 @@ function searchSchedule(input: PlanInput): Four[][] {
       }
     } else {
       if (back >= 0) swap(back, backX, backY)
+      if (pairs) swap(r, x ^ 1, y ^ 1)
       swap(r, x, y)
     }
     if (cost < memory[slot]) memory[slot] = cost
@@ -233,6 +232,138 @@ function searchSchedule(input: PlanInput): Four[][] {
       return [ids[a], ids[b], ids[c], ids[d]]
     }),
   )
+}
+
+type Counts = {
+  index: Map<string, number>
+  partners: Int32Array
+  rivals: Int32Array
+  matchesBefore: Int32Array
+  restRunBefore: Int32Array
+}
+
+const PAIRING_TRIES = 2_000
+
+/**
+ * Where the search starts: each round drawn on its own, without repeating
+ * partners as long as there's a way. In a big pozo the search doesn't have the
+ * steps to get rid of the ones a random start would have.
+ */
+function firstDraft({ ids, slots, rounds, played, random }: PlanInput, counts: Counts): Int32Array[] {
+  const n = ids.length
+  const together = counts.partners.slice()
+  const against = counts.rivals.slice()
+  const matches = counts.matchesBefore.slice()
+  const runs = counts.restRunBefore.slice()
+  const add = (table: Int32Array, i: number, j: number) => {
+    table[i * n + j]++
+    table[j * n + i]++
+  }
+  const lap = n === slots ? circleLeft(ids, played) : []
+
+  /** Partners for these players, none again. Null if it doesn't find a way. */
+  const pairUp = (pool: number[]): [number, number][] | null => {
+    let tries = 0
+    const pairs: [number, number][] = []
+    const next = (left: number[]): boolean => {
+      if (left.length === 0) return true
+      if (++tries > PAIRING_TRIES) return false
+      const [i, ...others] = left
+      const fresh = others
+        .filter((j) => together[i * n + j] === 0)
+        .sort((a, b) => against[i * n + a] - against[i * n + b])
+      for (const j of fresh) {
+        pairs.push([i, j])
+        if (next(others.filter((k) => k !== j))) return true
+        pairs.pop()
+      }
+      return false
+    }
+    return next(pool) ? pairs : null
+  }
+  const pairUpAnyway = (pool: number[]): [number, number][] => {
+    const left = [...pool]
+    const pairs: [number, number][] = []
+    while (left.length > 0) {
+      const i = left.shift()!
+      const j = left.reduce((best, k) => (together[i * n + k] < together[i * n + best] ? k : best))
+      left.splice(left.indexOf(j), 1)
+      pairs.push([i, j])
+    }
+    return pairs
+  }
+
+  return Array.from({ length: rounds }, (_, r) => {
+    const draw = ids.map((_, i) => ({ i, key: random() }))
+    draw.sort((a, b) => matches[a.i] - matches[b.i] || runs[b.i] - runs[a.i] || a.key - b.key)
+    const pool = draw
+      .slice(0, slots)
+      .sort((a, b) => a.key - b.key)
+      .map(({ i }) => i)
+    const left: [number, number][] =
+      lap[r]?.map(([a, b]) => [counts.index.get(a)!, counts.index.get(b)!]) ??
+      pairUp(pool) ??
+      pairUpAnyway(pool)
+    const row: number[] = []
+    while (left.length > 0) {
+      const [a, b] = left.shift()!
+      const met = ([c, d]: [number, number]) =>
+        against[a * n + c] + against[a * n + d] + against[b * n + c] + against[b * n + d]
+      const [c, d] = left.reduce((best, pair) => (met(pair) < met(best) ? pair : best))
+      left.splice(
+        left.findIndex((pair) => pair[0] === c),
+        1,
+      )
+      row.push(a, b, c, d)
+      add(together, a, b)
+      add(together, c, d)
+      for (const i of [a, b]) for (const j of [c, d]) add(against, i, j)
+    }
+    for (const { i } of draw.slice(slots)) {
+      row.push(i)
+      runs[i]++
+    }
+    for (const i of row.slice(0, slots)) {
+      matches[i]++
+      runs[i] = 0
+    }
+    return Int32Array.from(row)
+  })
+}
+
+/**
+ * Round-robin of partners (circle method) over an even number of `ids`: every
+ * two of them are together in exactly one of the N-1 rounds.
+ */
+export function circleRounds(ids: string[]): [string, string][][] {
+  const n = ids.length
+  if (n < 2 || n % 2 !== 0) return []
+  const [fixed, ...rotating] = ids
+  const m = rotating.length
+  return Array.from({ length: m }, (_, r) => [
+    [fixed, rotating[r]],
+    ...Array.from({ length: n / 2 - 1 }, (_, k): [string, string] => [
+      rotating[(r + k + 1) % m],
+      rotating[(r - k - 1 + m) % m],
+    ]),
+  ])
+}
+
+/** What's left of the round-robin that pozos from before this planner were
+ *  drawn from: finishing it is the only way of not repeating partners. */
+function circleLeft(ids: string[], played: Four[][]): [string, string][][] {
+  const keyOf = (pairs: [string, string][]) =>
+    pairs
+      .map(([a, b]) => pairOf(a, b))
+      .sort()
+      .join("~")
+  const left = new Map(circleRounds(ids).map((round) => [keyOf(round), round]))
+  const inLap = played.length % (ids.length - 1)
+  if (inLap === 0) return []
+  for (const round of played.slice(-inLap)) {
+    if (!left.delete(keyOf(round.flatMap(([a, b, c, d]): [string, string][] => [[a, b], [c, d]])))) return []
+  }
+  return [...left.values()]
 }
 
 /**

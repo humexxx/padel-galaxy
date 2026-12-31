@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { defaultMatchesPerPlayer, generateRound } from "./algorithms"
 import { advanceRound, createPozo, recordMatchResult, startPozo } from "./factory"
 import { seededRandom } from "./hash"
-import { whistRounds } from "./planner"
+import { circleRounds, whistRounds } from "./planner"
 import type { Match, PairingAlgorithm, Pozo, PozoConfig } from "./types"
 
 // Whole pozos are played here, many times over, and CI is slower than a phone.
@@ -138,6 +138,55 @@ describe("a whole pozo", () => {
         expect(mostOnACourt(pozo)).toBeLessThanOrEqual(3)
       }
     }
+  })
+
+  it("a big one doesn't repeat partners either", () => {
+    const { partners } = tally(play(48, 1, { courts: 8 }).matches)
+    expect(Math.max(...partners.values())).toBe(1)
+  })
+
+  it.each([
+    { players: 16, courts: 2, most: 2 },
+    { players: 24, courts: 3, most: 2 },
+  ])("$players on $courts courts: nobody waits more than $most rounds", ({ players, courts, most }) => {
+    const { matches, totalRounds } = play(players, 1, { courts })
+    for (const id of ids(players)) {
+      let waiting = 0
+      for (let r = 0; r < totalRounds; r++) {
+        const plays = matches.some((m) => m.round === r && seatsOf(m).includes(id))
+        waiting = plays ? 0 : waiting + 1
+        expect(waiting).toBeLessThanOrEqual(most)
+      }
+    }
+  })
+
+  // Everyone waits a lot anyway: what matters is not playing always with the same.
+  it.each([
+    { players: 12, courts: 1, matchesPerPlayer: 5, people: 52 },
+    { players: 24, courts: 2, matchesPerPlayer: 6, people: 170 },
+  ])("$players on $courts courts: they mix", ({ players, people, ...config }) => {
+    expect(tally(play(players, 1, config).matches).met.size).toBeGreaterThanOrEqual(people)
+  })
+
+  it("one that started with the old planner ends without repeating partners", () => {
+    const pozo = play(16, 1, { courts: 4 })
+    const old = circleRounds(ids(16)).slice(0, 5)
+    let matches = old.flatMap((round, r) =>
+      Array.from({ length: 4 }, (_, c): Match => {
+        const [a, b] = [round[2 * c], round[2 * c + 1]]
+        return {
+          id: `${r}-${c}`,
+          round: r,
+          court: c + 1,
+          teamA: { playerA: a[0], playerB: a[1] },
+          teamB: { playerA: b[0], playerB: b[1] },
+          gamesA: 6,
+          gamesB: 3,
+        }
+      }),
+    )
+    for (let r = 5; r < 15; r++) matches = [...matches, ...generateRound({ ...pozo, matches }, r)]
+    expect(Math.max(...tally(matches).partners.values())).toBe(1)
   })
 
   it("two phones with the same results plan the same round", () => {

@@ -1,6 +1,6 @@
 import { finalRoundIndex, teamsOf } from "./format"
 import { hashString, seededRandom } from "./hash"
-import { dealCourts, planRounds, type Four } from "./planner"
+import { circleRounds, dealCourts, planRounds, type Four } from "./planner"
 import { computePozoStandings, sortStandings } from "./standings"
 import type { Match, Pair, PairingAlgorithm, Player, Pozo } from "./types"
 
@@ -148,28 +148,6 @@ function shuffle<T>(arr: T[]): T[] {
 
 function strengthOf(playerId: string, history: History): number {
   return (history.wins.get(playerId) ?? 0) + (history.gamesDiff.get(playerId) ?? 0) / 6
-}
-
-/**
- * Canonical round-robin (circle method) over `ids`, which must be even in
- * number: N-1 rounds of N/2 disjoint pairs, and every two ids meet in
- * exactly one round.
- */
-function circleRounds(ids: string[]): [string, string][][] {
-  const n = ids.length
-  if (n < 2 || n % 2 !== 0) return []
-  const fixed = ids[0]
-  const rotating = ids.slice(1)
-  const rotN = rotating.length
-  const rounds: [string, string][][] = []
-  for (let r = 0; r < n - 1; r++) {
-    const pairs: [string, string][] = [[fixed, rotating[r % rotN]]]
-    for (let i = 1; i < n / 2; i++) {
-      pairs.push([rotating[(r + i) % rotN], rotating[(r - i + rotN) % rotN]])
-    }
-    rounds.push(pairs)
-  }
-  return rounds
 }
 
 function pairStrength(p: Pair, history: History): number {
@@ -512,7 +490,7 @@ function stableStringify(value: unknown): string {
 
 // Bump whenever planning changes, so phones on different app versions
 // never mistake each other's rounds for their own.
-const PLANNER_VERSION = 2
+const PLANNER_VERSION = 3
 
 /**
  * What a round's plan depends on: the pozo, which round, the schedule it

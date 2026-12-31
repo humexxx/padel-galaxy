@@ -41,6 +41,9 @@
   --color-surface-bright: var(--surface-bright);
   --color-destructive-container: var(--destructive-container);
   --color-destructive-container-foreground: var(--destructive-container-foreground);
+  --color-destructive-tint: color-mix(in srgb, var(--destructive-container) var(--tint), var(--card));
+  --color-success-tint: color-mix(in srgb, var(--success-container) var(--tint), var(--card));
+  --color-warning-tint: color-mix(in srgb, var(--warning-container) 20%, var(--card));
   --color-success: var(--success);
   --color-success-container: var(--success-container);
   --color-success-container-foreground: var(--success-container-foreground);
@@ -78,6 +81,8 @@
  *   surface-bright = what floats or stands out over the bars
  *   accent      = the hover/pressed state layer on menus and list rows
  *   border      = outline variant           input     = outline (field borders)
+ *   *-container = small things, such as a badge
+ *   *-tint      = the same for a whole card, which would be loud in the other
  *   court, ball = the landing page's own: a court at night and its ball
  * Surfaces are told apart by tone. A card needs no border or shadow. */
 :root {
@@ -113,6 +118,7 @@
   --silver-foreground: #2b3137;
   --bronze: #ffd8bd;
   --bronze-foreground: #4a2500;
+  --tint: 30%;
   --court: #0a2458;
   --court-foreground: #ffffff;
   --ball: #dcf14e;
@@ -164,6 +170,7 @@
   --silver-foreground: #e3e8ee;
   --bronze: #713a12;
   --bronze-foreground: #ffd8bd;
+  --tint: 18%;
   --court: #102a5e;
   --court-foreground: #ffffff;
   --ball: #dcf14e;

@@ -118,18 +118,19 @@ export function PozoTimer({
 
   useWakeLock(keepAwake && alarm && alarmEnabled && now - endsAt < AWAKE_AFTER_MS)
 
+  const tone = ended ? "text-destructive" : warmup ? "text-warning" : "text-success"
   const status = ended ? "Tiempo terminado" : "Tiempo restante"
 
   return (
     <section
       aria-label="Reloj"
       className={cn(
-        "@container relative rounded-[20px] transition-colors duration-500",
+        "@container relative rounded-[20px] text-card-foreground transition-colors duration-500",
         ended
-          ? "bg-destructive-container text-destructive-container-foreground"
+          ? "bg-destructive-tint"
           : warmup
-            ? "bg-warning-container text-warning-container-foreground"
-            : "bg-success-container text-success-container-foreground",
+            ? "bg-warning-tint"
+            : "bg-success-tint",
         warmup ? "flex flex-col items-center px-6 py-12 text-center" : "px-4 pt-2 pb-4 sm:pt-3",
       )}
     >
@@ -180,7 +181,8 @@ export function PozoTimer({
             <p
               role="timer"
               className={cn(
-                "font-rounded leading-none font-medium tabular-nums",
+                "font-rounded leading-none font-medium tabular-nums transition-colors duration-500",
+                tone,
                 warmup
                   ? "my-3 text-[min(5.5rem,32cqi)] sm:text-[min(8rem,32cqi)]/none"
                   : remaining >= HOUR
@@ -208,7 +210,7 @@ export function PozoTimer({
         <Progress
           aria-label={label}
           value={Math.min(100, Math.max(0, 100 - (remaining / durationMs) * 100))}
-          className={warmup ? "mt-8 max-w-64" : "mt-3"}
+          className={cn(tone, warmup ? "mt-8 max-w-64" : "mt-3")}
         />
       )}
       {ringing && <AlarmBar />}

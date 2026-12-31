@@ -31,7 +31,7 @@ The scale in use:
 - Rows: 56 with one line, 72 with two. Table rows: 56.
 - Section titles: 16/24 medium in the text's colour, never small and grey. `ListSection` does it.
 - The filled blue is for the main action. What is selected uses `secondary`.
-- Cards are plain. Colour goes on what needs attention, such as a pozo whose time is up.
+- Cards are plain. Colour goes on what needs attention, such as a pozo whose time is up: the figure and its line in full colour, on a `*-tint` background. `*-container` is for small things, like a badge.
 
 The landing page has a palette of its own, a court at night: white, light grey panels, `court` for the few blocks that stand out and `ball` as the only accent. Its pictures of the app use it too (`landing.css`).
 

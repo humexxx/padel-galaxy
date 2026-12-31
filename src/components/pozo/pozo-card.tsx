@@ -32,10 +32,8 @@ export function PozoCard({ pozo, canEdit }: Props) {
   return (
     <article
       className={cn(
-        "@container relative flex h-full flex-col rounded-[20px] p-4 transition-colors duration-500",
-        timeUp
-          ? "bg-destructive-container text-destructive-container-foreground"
-          : "bg-card text-card-foreground",
+        "@container relative flex h-full flex-col rounded-[20px] p-4 text-card-foreground transition-colors duration-500",
+        timeUp ? "bg-destructive-tint" : "bg-card",
       )}
     >
       <div className="flex-1">
@@ -47,7 +45,7 @@ export function PozoCard({ pozo, canEdit }: Props) {
             {pozo.name}
           </Link>
         </h3>
-        <p aria-live="polite" className={cn("text-sm", !timeUp && "text-muted-foreground")}>
+        <p aria-live="polite" className="text-sm text-muted-foreground">
           <span className={cn(clock.warmup && !timeUp && "font-medium text-warning")}>{clock.label}</span> ·{" "}
           {timeUp ? "Tiempo terminado" : `${courts} ${courts === 1 ? "cancha" : "canchas"}`}
         </p>
@@ -58,6 +56,7 @@ export function PozoCard({ pozo, canEdit }: Props) {
           aria-label="Tiempo restante"
           className={cn(
             "font-rounded font-medium tabular-nums",
+            timeUp && "text-destructive",
             // With hours the figures only fit a narrow card if they're smaller.
             // The padding makes up for it, so the height is always the same.
             remaining >= HOUR ? "pt-3 text-[min(2.75rem,24cqi)] @sm:pt-0 @sm:text-[3.5rem]" : "text-[min(3.5rem,32cqi)]",
@@ -68,7 +67,7 @@ export function PozoCard({ pozo, canEdit }: Props) {
         </p>
         <p className={cn(
             "relative mb-1 ml-auto text-right text-sm font-medium text-balance",
-            !timeUp && (pending.ready ? "text-success" : "text-muted-foreground"),
+            pending.ready ? "text-success" : "text-muted-foreground",
           )}
         >
           {/* Out of the flow, so that the card doesn't grow when a round fills up. */}
@@ -82,7 +81,10 @@ export function PozoCard({ pozo, canEdit }: Props) {
         <Progress
           aria-hidden
           value={Math.min(100, Math.max(0, 100 - (remaining / clock.durationMs) * 100))}
-          className={cn("mt-4", !timeUp && (clock.warmup ? "text-warning" : "text-success"))}
+          className={cn(
+            "mt-4",
+            timeUp ? "text-destructive" : clock.warmup ? "text-warning" : "text-success",
+          )}
         />
       )}
     </article>
